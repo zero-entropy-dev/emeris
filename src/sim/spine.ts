@@ -11,7 +11,8 @@ export type RngHost = {
 
 /** Mulberry32 — deterministic [0, 1). */
 export function random(host: RngHost): number {
-  let t = (host.rngState += 0x6d2b79f5);
+  // Normalise old unbounded snapshots before adding, even at the safe-integer limit.
+  let t = host.rngState = ((host.rngState >>> 0) + 0x6d2b79f5) >>> 0;
   t = Math.imul(t ^ (t >>> 15), t | 1);
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;

@@ -11,7 +11,9 @@ const EMERIS_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const SHELL_EXE = join(EMERIS_ROOT, "shell", "out", "EmerisShell.exe");
 
 /**
- * @param {{ url: string, title: string, profile: string, icon?: string, browsers?: string[] }} opts
+ * @param {{ url: string, title: string, profile: string, icon?: string, frame?: string, fullscreen?: boolean, browsers?: string[], serverReady?: boolean }} opts
+ * `frame` is a "#rrggbb" colour for the title bar and window border.
+ * `fullscreen` opens a borderless window over the monitor; F11 or Alt+Enter toggles it.
  * @returns {boolean} true when the native shell was started
  */
 export function openShell(opts) {
@@ -28,7 +30,10 @@ export function openShell(opts) {
   }
 
   const args = ["--url", url, "--title", title, "--profile", profile];
+  if (opts.serverReady) args.push("--server-ready");
   if (icon && existsSync(icon)) args.push("--icon", icon);
+  if (opts.frame) args.push("--frame", opts.frame);
+  if (opts.fullscreen) args.push("--fullscreen");
 
   // `start` is the reliable way to raise a GUI process from IDE debug terminals.
   const child = spawn("cmd.exe", ["/c", "start", "", SHELL_EXE, ...args], {

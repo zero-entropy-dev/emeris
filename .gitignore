@@ -14,4 +14,22 @@ shell/obj/
 AGENTS.md
 HISTORY.md
 forks/**/AGENTS.md
+/research/
+/castle-first-slice.md
 
+
+shell/release/
+
+companion/out/
+companion/bin/
+companion/obj/
+
+app/
+scaffolding/embedded/
+scaffolding/.pack-staging/
+retired/
+
+.cache/
+exports/playtests/
+exports/recovery/
+shell/bundled/

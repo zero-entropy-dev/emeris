@@ -1,0 +1,82 @@
+:root{
+  --bg:var(--em-ink);--panel:var(--em-panel);--raise:var(--em-raised);--line:var(--em-edge);--text:var(--em-fg);--muted:var(--em-dim);
+  --teal:var(--em-aqua);--green:var(--em-leaf);--gold:var(--em-gold);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:400 14px/1.45 "Segoe UI",system-ui,sans-serif;overflow:hidden}
+body{display:flex;flex-direction:column}
+button{font:inherit;color:inherit;cursor:pointer}
+
+.top{position:relative;flex:none;display:flex;align-items:center;gap:1.1rem;height:52px;padding:0 1rem;background:linear-gradient(180deg,#12181b,var(--bg));border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:.6rem;color:var(--text);text-decoration:none;font:600 1rem/1 Georgia,"Times New Roman",serif;letter-spacing:.14em;text-transform:uppercase}
+.brand img{border-radius:6px}
+.tabs{display:flex;gap:.25rem;margin-inline-start:.6rem}
+.tabs button{position:relative;padding:.4rem .85rem;border:0;border-radius:.5rem;background:transparent;color:var(--muted);font-weight:600;font-size:.82rem;letter-spacing:.02em;transition:color .15s,background .15s}
+.tabs button:hover{color:var(--text);background:#ffffff08}
+.tabs button[aria-selected=true]{color:var(--text);background:var(--raise)}
+.tabs button[aria-selected=true]::after{content:"";position:absolute;left:.85rem;right:.85rem;bottom:-.55rem;height:2px;border-radius:2px;background:linear-gradient(90deg,var(--teal),var(--green))}
+.grow{flex:1}
+.dev{display:flex;align-items:center;gap:.45rem;padding:.38rem .8rem;border:1px solid var(--line);border-radius:.5rem;background:transparent;color:var(--muted);font-size:.78rem;font-weight:600;transition:color .15s,border-color .15s,background .15s}
+.dev:hover{color:var(--text);border-color:#3a484f;background:var(--panel)}
+.dev:disabled{cursor:progress;opacity:.9;color:var(--teal);border-color:#2e4a4d}
+.dev[data-state=ready]{color:var(--green);border-color:#35502f}
+
+/* Loading line along the very top of the window. */
+.bar{position:fixed;left:0;right:0;top:0;z-index:50;height:2px;background:transparent;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--teal),var(--green));box-shadow:0 0 10px var(--teal);transition:width .35s ease-out}
+.bar[data-wait=true] i{width:40%;animation:slide 1.1s ease-in-out infinite}
+@keyframes slide{0%{margin-left:-40%}100%{margin-left:100%}}
+.note{position:absolute;right:1rem;top:56px;z-index:30;padding:.4rem .75rem;border-radius:.5rem;background:var(--raise);border:1px solid var(--line);color:var(--muted);font-size:.74rem;box-shadow:0 .6rem 1.6rem #0008}
+
+main{flex:1;min-height:0;position:relative}
+.view{position:absolute;inset:0;overflow:auto}
+.view[hidden]{display:none}
+
+/* Games */
+#games{padding:1.6rem clamp(1rem,4vw,3rem)}
+.cards{list-style:none;margin:0 auto;padding:0;max-width:1100px;display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:1.1rem}
+.card{--accent:var(--teal);--base:var(--panel);position:relative;display:flex;flex-direction:column;min-height:210px;padding:1.1rem 1.15rem 1rem;border:1px solid color-mix(in srgb,var(--accent) 22%,var(--line));border-radius:1rem;overflow:hidden;isolation:isolate;cursor:pointer;
+  background:linear-gradient(155deg,color-mix(in srgb,var(--accent) 16%,var(--base)),var(--base) 62%,#0d1113);
+  transition:transform .2s ease,border-color .2s,box-shadow .2s}
+.card:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--accent) 65%,transparent);box-shadow:0 1rem 2.2rem #000a,0 0 0 1px color-mix(in srgb,var(--accent) 30%,transparent),0 0 2.4rem -.6rem color-mix(in srgb,var(--accent) 55%,transparent)}
+.card:active{transform:translateY(-1px)}
+.card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.card .cover{position:absolute;inset:0;z-index:-2;background:center/cover no-repeat;opacity:0;transition:transform .5s ease,opacity .3s}
+.card.has-cover .cover{opacity:.55}
+.card.has-cover:hover .cover{transform:scale(1.05);opacity:.8}
+.card::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#0d111322 0%,#0d1113d8 78%)}
+.card .logo{width:56px;height:56px;border-radius:14px;box-shadow:0 .5rem 1.1rem #0008,0 0 0 1px #ffffff1a;transition:transform .25s}
+.card:hover .logo{transform:scale(1.06) rotate(-2deg)}
+.card .body{margin-top:auto;padding-top:1.4rem}
+.card h2{margin:0;font:600 1.35rem/1.1 Georgia,"Times New Roman",serif;letter-spacing:.01em}
+.card .blurb{margin:.3rem 0 0;min-height:2.6em;color:#b4bcc0;font-size:.8rem;line-height:1.3}
+.card .meta{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-top:.8rem;padding-top:.7rem;border-top:1px solid #ffffff14}
+.card .state{display:flex;align-items:center;gap:.4rem;font-size:.72rem;color:var(--muted)}
+.card .state i{width:.45rem;height:.45rem;border-radius:50%;background:#4b5960}
+.card[data-running=true] .state i{background:var(--green);box-shadow:0 0 0 3px #9cc96b30}
+.card .play{padding:.4rem 1.1rem;border:0;border-radius:.55rem;background:var(--accent);color:#0d1113;font-weight:700;font-size:.78rem;box-shadow:0 .3rem .8rem -.2rem color-mix(in srgb,var(--accent) 60%,transparent);transition:filter .15s}
+.card .play:hover{filter:brightness(1.12)}
+.card .play:disabled{opacity:.6;cursor:progress}
+.card .err{margin:.4rem 0 0;color:#e5806a;font-size:.72rem}
+.empty{text-align:center;color:var(--muted)}
+
+/* Music Lab fills the area under the top bar. */
+#lab .ml{height:100%}
+/* In the Music Lab the whole window is the Lab: the app's bar steps away and only the Emeris mark stays, top left, to go home. */
+body[data-tab=lab] .top{display:none}
+.home{display:none;position:fixed;left:.7rem;top:.5rem;z-index:100;width:34px;height:34px;align-items:center;justify-content:center;border-radius:.6rem;transition:background .15s,transform .15s}
+.home img{border-radius:8px;display:block}
+.home:hover{background:#ffffff12;transform:scale(1.06)}
+.home:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+body[data-tab=lab] .home{display:flex}
+#lab .ml-top{padding-inline-start:3.3rem}
+#lab .ml-brand{display:none}
+body{font-family:var(--em-font)}
+#games{background:radial-gradient(ellipse at 30% 0,#18292e,transparent 65%);background-attachment:local}
+.top .dev{font-size:13px;min-height:32px;border-radius:var(--em-radius)}
+.card .blurb{font-size:13px;color:#c4ced1;line-height:1.45}
+.card .state,.card .err,.card .play{font-size:12px}
+.card .play{min-height:32px;border-radius:var(--em-radius)}
+#projectIssues{max-width:1100px;margin:18px auto;color:var(--em-gold);text-align:left}
+@media(max-width:640px){.top{gap:6px;padding-inline:8px}.brand span,.dev svg{display:none}.tabs{margin:0}.tabs button,.top .dev{padding-inline:8px}}

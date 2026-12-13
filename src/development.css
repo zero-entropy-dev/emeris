@@ -1,0 +1,68 @@
+#development {
+  --dev-bg: #17201e;
+  --dev-line: #52625b;
+  position: fixed;
+  z-index: 10;
+  inset: auto 16px 16px;
+  color: #edf1e7;
+  font: 13px/1.5 "Segoe UI", system-ui, sans-serif;
+  pointer-events: none;
+}
+#development * { box-sizing: border-box; }
+#development .dev-bar, #dev-inspector {
+  pointer-events: auto;
+  background: var(--dev-bg);
+  border: 1px solid var(--dev-line);
+  border-radius: 12px;
+  box-shadow: 0 8px 32px #0005;
+  padding: 12px 16px;
+}
+#development .dev-bar { max-width: 1000px; margin: auto; }
+#development .dev-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+#development strong { font-size: 14px; font-weight: 600; }
+#development strong span, #development p { color: #c3cfc4; }
+#development .dev-state { color: #daebad; }
+#development .dev-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+#development button, #development select {
+  font: inherit;
+  color: inherit;
+  border: 1px solid #64736a;
+  border-radius: 6px;
+  background: #26332e;
+  min-height: 36px;
+  padding: 6px 10px;
+}
+#development button { cursor: pointer; }
+#development button:hover:enabled { background: #3b4c40; }
+#development button:disabled { color: #9ba69e; border-color: #455049; cursor: default; }
+#development :focus-visible { outline: 2px solid #d3e9a6; outline-offset: 3px; }
+#development label { display: inline-flex; align-items: center; gap: 7px; }
+#development .dev-meta { font-variant-numeric: tabular-nums; margin: 8px 0 0; }
+#development .dev-message { margin: 2px 0 0; }
+#dev-inspector {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  width: min(360px, calc(100vw - 32px));
+  max-height: calc(100dvh - 230px);
+  overflow: auto;
+}
+#dev-inspector[hidden] { display: none; }
+#dev-inspector p { margin: 10px 0; }
+#dev-inspector label, #dev-inspector select { width: 100%; }
+#dev-inspector pre { font: 12px/1.6 Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; background: #101815; padding: 12px; border-radius: 6px; }
+#dev-inspector .dev-source { font: 12px/1.6 Consolas, monospace; }
+#dev-inspector textarea { width: 100%; min-height: 140px; margin-top: 10px; color: inherit; background: #101815; }
+.has-development #hint { display: none; }
+canvas.inspecting { cursor: crosshair; }
+@media (max-width: 600px) {
+  #development { inset: auto 8px 8px; font-size: 12px; }
+  #development .dev-bar { padding: 10px; }
+  #development .dev-controls { gap: 5px; }
+  #development button, #development select { padding: 5px 8px; }
+  #dev-inspector { top: 8px; right: 8px; width: calc(100vw - 16px); max-height: calc(100dvh - 280px); }
+}
+@media (max-height: 500px) {
+  #development { max-height: calc(100dvh - 16px); overflow: auto; }
+  #dev-inspector { position: static; width: 100%; max-height: 180px; margin: 8px auto 0; }
+}

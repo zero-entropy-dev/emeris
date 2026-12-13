@@ -13,6 +13,7 @@ if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
 Push-Location $shell
 try {
     dotnet publish -c Release -o out --self-contained false
+    if ($LASTEXITCODE -ne 0) { throw "Native shell publish failed. Close existing game/menu windows before rebuilding this output." }
     if (-not (Test-Path $exe)) {
         Write-Error "Build finished but EmerisShell.exe was not produced."
     }

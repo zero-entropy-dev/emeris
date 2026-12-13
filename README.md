@@ -1,49 +1,56 @@
 # Emeris
 
-Emeris is a small experimental game engine — TypeScript, browser canvas, the world as source of truth.
-A thin core (**World**, **Entity**, **Identity**, **Style**, **Mark**) that already carries a living meadow and forks that look nothing like it: first-person arena, discrete tactics. Add only what is necessary.
+Emeris combines a TypeScript game framework, Windows development tools, Music Lab and experimental World Lab.
 
-The **meadow** stays primary. Pressure-tests live under [`forks/`](forks/) and do not replace it.
+## Current state
 
-## Core ideas
+Meadow runs independently. Music, Listen, region previews and linked checks require Asterion in `../games/asterion`. [Version](package.json).
 
-| Concept | Role |
-|---------|------|
-| **World** | Sole serializable citizen |
-| **Entity** | Identity + pose/motion + optional `local` |
-| **Identity** | What something *is* (optional `behave`) |
-| **Style** | Programmable interpretation — `frame` maps identities to Marks |
-| **Mark** | One appearance call; may read the world, never mutate it |
+Open [Open Emeris.cmd](Open%20Emeris.cmd) or run `npm run hub`. **Games** opens current source with Play. **Music Lab** edits tracks and **Listen** plays the soundtrack. **Dev tools** opens the separately built companion for project files, checks and recovery.
 
-Intent is the host→world boundary — not a sixth name.
+**World Lab** keeps one optional brief per browser. Click the canvas to mark places. **Layout tools** reveals generation, connections and examples. Scale sets the initial point count. Canvas experiments last until reload.
 
-## The meadow
+## Where to start
 
-Day and night shape the living meadow. Grass regenerates by day, spreads, feeds creatures. Flowers bloom and wilt. Creatures slow and rest at night; fullness and hunger drive the day. Watch it; Intent may cross the boundary when a world asks for influence.
+For ordinary work read [the current plan](PLAN.md) and the relevant guide. The roadmap, review and earlier proposals are background references.
 
-## Run
+| Need | Owner |
+|---|---|
+| Current work and acceptance criteria | [Working plan](PLAN.md) |
+| Long-term direction | [Roadmap](ROADMAP.md) |
+| Runtime boundaries and source routes | [Engine](ENGINE.md) |
+| Findings and evidence from the first review | [Architecture review](REVIEW.md) |
+| Arrange, save and listen | [Music Lab](MUSIC.md) |
+| Launch, pinned editions and delivery | [Host](HOST.md) |
+| Dev log, source atlas, Markdown editor and recovery | [Dev tools](companion/README.md) |
+| Starter archives | [Assembly](scaffolding/README.md) |
 
-```bash
-npm install
-npm run dev
-```
+## Commands
 
-[http://127.0.0.1:5173/](http://127.0.0.1:5173/) · **Run and Debug → Run meadow**
+Run here. Initial setup: `npm install`.
 
-Arena: **Run arena** → http://127.0.0.1:5174/ · Tactics: **Run tactics** → http://127.0.0.1:5175/ — [`forks/README.md`](forks/README.md)
+| Command | Result |
+|---|---|
+| `npm run dev` | Open the meadow. |
+| `npx tsc --noEmit` / `npm run smoke` | Check src / run headless regression checks. |
+| `npm run lab:check` | Type-check the hub, Labs and linked adapters. |
+| `npm run world:check` / `npm run world:linked` | Test canvas / verify Asterion example. |
+| `npm run docs:check` / `npm run docs:test` | Audit Emeris documentation / test the checker. |
+| `npm run build` | Production web files in `dist`. |
+| `npm run shell:build` | Development game window; requires .NET SDK. |
+| `npm run runtimes:prepare` / `npm run shell:bundle` | Runtime caches / standalone player host. |
+| `npm run companion:build` | Templates and Windows app. |
+| `npm run companion:check` | Publish app, then run native/UI checks; creates outputs. |
+| `npm run pack:templates` | Starter archives; [assembly notes](scaffolding/README.md). |
 
-Headless: `npm run smoke`
+## Meadow controls
 
-| Key | Action |
-|-----|--------|
-| Space | Cycle style |
-| P / R | Snapshot / restore |
-| N | New seed |
+Space changes style; P/R snapshots/restores; N changes seed. Development: K pauses, period steps, Shift+N restarts the seed; Inspect copies read-only evidence.
 
-## Docs
+Appearance hot reload retains state. Behaviour edits restart it; resize changes only the view. Snapshots disappear on full reload.
 
-Architecture: [`ENGINE.md`](ENGINE.md)
+## Documentation
 
-## Launcher
+Edit the owning page and link to it elsewhere. Keep decisions in the plan until delivered, stable behaviour in the guides and completed milestones in local history. The [shipped guide](companion/guide.md) travels with Dev tools. Starter documents describe their generated projects.
 
-Scaffold a blank project or Demo Meadow (Windows): `npm run build:launcher` → `dist/EmerisLauncher.exe`. See [`launcher/README.md`](launcher/README.md). The launcher owns only project generation — then it exits.
+Run `npm run docs:check` after documentation changes. [The checker](scripts/docs-check.mjs) owns word targets and ceilings. Targets warn, ceilings fail. Add an owner when a document covers genuinely separate work. Private working notes are optional. Games can use any file layout and workflow.

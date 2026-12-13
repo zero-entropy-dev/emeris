@@ -1,49 +1,51 @@
 /**
- * Dev-only lifeline (browser host). The server lives exactly as long as a page
- * watches it: the page pings while open and beacons on unload, so closing the
- * window shuts Vite down and frees the port.
+ * Dev-only lifeline. An open page holds a local event stream. The connection
+ * survives throttled page timers and drops when the window or renderer exits.
  *
  * Shared by the meadow and sibling games (their vite.config imports it by
  * relative path). Never imported by src/. Never applies to builds.
  */
 import { cwd } from "node:process";
 
-/** Explicit close beacon: only long enough for a reload to re-announce. */
+/** Older open pages may still send pings and close beacons after a Vite restart. */
 const BYE_GRACE_MS = 900;
 /** Silent client (crash, sleep, killed browser): needs a longer benefit of doubt. */
 const SILENT_GRACE_MS = 2500;
 const CLIENT_TIMEOUT_MS = 2500;
 const STARTUP_GRACE_MS = 30000;
+const PAGE_HANDOFF_MS = 5000;
 const SWEEP_MS = 150;
 
 const CLIENT = `(() => {
-  const id = Math.random().toString(36).slice(2);
-  const hit = (p) => {
-    const u = '/__lifeline/' + p + '?id=' + id;
-    if (p === 'bye' && navigator.sendBeacon) navigator.sendBeacon(u);
-    else fetch(u, { cache: 'no-store' }).catch(() => {});
+  let stream;
+  const watch = () => {
+    if (!stream) stream = new EventSource('/__lifeline/watch');
   };
-  hit('ping');
-  const t = setInterval(() => hit('ping'), 1000);
-  addEventListener('pagehide', () => { clearInterval(t); hit('bye'); });
+  watch();
+  addEventListener('pagehide', () => { stream?.close(); stream = undefined; });
+  addEventListener('pageshow', watch);
 })();`;
 
 /**
  * @param {{ key?: string }} [opts] product key — the id endpoint answers
  * `{ [key]: true, root }` so `runDev` can tell its own server from a neighbour's.
  */
-export function lifeline({ key = "meadow" } = {}) {
+export function lifeline({ key = "meadow", now = Date.now, onShutdown } = {}) {
   /** client id -> last seen epoch ms */
   const clients = new Map();
-  const startedAt = Date.now();
+  const startedAt = now();
   let sawClient = false;
   let emptySince = 0;
   let saidBye = false;
+  let watchers = 0;
+  let loadingDocuments = 0;
+  let handoffUntil = 0;
   let server;
   let timer;
 
   function shutdown(reason) {
     clearInterval(timer);
+    if (onShutdown) { onShutdown(reason); return; }
     console.log(`\nlifeline: ${reason} — closing dev server.`);
     const done = () => process.exit(0);
     try {
@@ -58,29 +60,29 @@ export function lifeline({ key = "meadow" } = {}) {
   }
 
   function sweep() {
-    const now = Date.now();
+    const time = now();
     for (const [id, seen] of clients) {
-      if (now - seen > CLIENT_TIMEOUT_MS) clients.delete(id);
+      if (time - seen > CLIENT_TIMEOUT_MS) clients.delete(id);
     }
 
-    if (clients.size > 0) {
+    if (clients.size || watchers || loadingDocuments) {
       emptySince = 0;
       saidBye = false;
       return;
     }
 
     if (!sawClient) {
-      if (now - startedAt > STARTUP_GRACE_MS) shutdown("no page ever connected");
+      if (time - startedAt > STARTUP_GRACE_MS && time >= handoffUntil) shutdown("no page ever connected");
       return;
     }
 
     if (!emptySince) {
-      emptySince = now;
+      emptySince = time;
       return;
     }
 
     const grace = saidBye ? BYE_GRACE_MS : SILENT_GRACE_MS;
-    if (now - emptySince > grace) shutdown("window closed");
+    if (time - emptySince > grace && time >= handoffUntil) shutdown("window closed");
   }
 
   return {
@@ -89,6 +91,21 @@ export function lifeline({ key = "meadow" } = {}) {
 
     configureServer(s) {
       server = s;
+      // Vite may still be transforming the destination when the old document
+      // goes away. A slow or cancelled navigation owns only its HTTP response.
+      s.middlewares.use((req, res, next) => {
+        const dest = req.headers["sec-fetch-dest"];
+        const path = (req.url ?? "/").split("?")[0];
+        const document = dest === "document" || (!dest && req.headers.accept?.includes("text/html") && /(?:\/|\.html)$/.test(path));
+        if (req.method === "GET" && document) {
+          loadingDocuments++;
+          res.once("close", () => {
+            loadingDocuments--;
+            handoffUntil = now() + PAGE_HANDOFF_MS;
+          });
+        }
+        next();
+      });
       s.middlewares.use("/__lifeline", (req, res) => {
         const [path, query = ""] = (req.url ?? "/").split("?");
         const id = new URLSearchParams(query).get("id") ?? "anon";
@@ -99,12 +116,29 @@ export function lifeline({ key = "meadow" } = {}) {
           return;
         }
 
+        if (path === "/watch" && req.method === "GET") {
+          watchers++;
+          sawClient = true;
+          emptySince = 0;
+          res.once("close", () => {
+            watchers--;
+            if (!watchers) handoffUntil = now() + PAGE_HANDOFF_MS;
+          });
+          res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" });
+          res.write(": connected\n\n");
+          return;
+        }
+
         if (path === "/bye") {
           clients.delete(id);
           if (clients.size === 0) saidBye = true;
-        } else {
-          clients.set(id, Date.now());
+        } else if (path === "/ping") {
+          clients.set(id, now());
           sawClient = true;
+        } else {
+          res.statusCode = 404;
+          res.end();
+          return;
         }
 
         res.statusCode = 204;
@@ -113,10 +147,11 @@ export function lifeline({ key = "meadow" } = {}) {
       });
 
       timer = setInterval(sweep, SWEEP_MS);
+      s.httpServer?.once("close", () => clearInterval(timer));
     },
 
     transformIndexHtml() {
-      return [{ tag: "script", children: CLIENT, injectTo: "body" }];
+      return [{ tag: "script", children: CLIENT, injectTo: "head-prepend" }];
     },
   };
 }

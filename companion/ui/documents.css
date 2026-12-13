@@ -1,0 +1,28 @@
+#docs-dialog .docs-index{background:var(--em-panel);gap:6px;overflow:auto}
+.docs-index #docs-list{margin-top:3px;min-height:100px}
+#docs-list button small{font-size:11px;line-height:1.4}
+#docs-list button strong{font-size:13px}
+#docs-fulltext,#doc-new{font-size:13px;padding:7px}
+.reference{display:grid;border-top:1px solid var(--line);padding-top:10px}
+.reference span,.editor-panes>section>span,.editor-panes label{font:11px var(--em-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--em-aqua);margin:4px 0 8px}
+.reference button{padding:5px;text-align:left;border:0;background:none;color:var(--em-dim);font-size:13px}
+.reference button:hover,.reference button[aria-pressed=true]{background:var(--em-raised);color:var(--em-fg)}
+.docs-reader-tools>div{flex:1;min-width:0}
+#editor{width:min(1260px,95vw);height:88dvh;max-width:none;padding:18px 22px;overflow:hidden;background:var(--em-panel);border:1px solid #405359;border-radius:14px}
+#editor[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:13px}
+.editor-head,.editor-foot{display:flex;gap:10px;align-items:center}
+.editor-head h2{font:550 21px var(--em-font);margin:0 auto 0 0}
+.editor-head label{margin:0;white-space:nowrap}
+#editor-path{flex:1;min-width:80px;font:13px var(--em-mono)}
+#editor-template{width:auto}
+.editor-panes{display:grid;grid-template-columns:1fr 1fr;gap:14px;min-height:0}
+.editor-panes section{min-width:0;display:flex;flex-direction:column;min-height:0}
+#editor-text,#editor-preview{flex:1;min-height:0;background:#10171b;padding:17px;border-radius:8px;overflow:auto;border:1px solid #35454b}
+#editor-text{font:14px/1.65 var(--em-mono);color:var(--em-fg);resize:none}
+#editor-preview{font:15px/1.65 var(--em-font);overflow-wrap:anywhere}
+#editor-preview pre{white-space:pre-wrap}#editor-preview h1{font-size:26px}
+#editor-preview h2{font:550 20px var(--em-font);color:var(--em-leaf)}
+#editor-status{margin-right:auto;color:var(--em-dim);font-size:13px}
+#editor-status[data-error=true]{color:var(--em-coral)}
+#editor button{white-space:nowrap}
+#docs-count{color:var(--muted);font-size:12px}

@@ -1,59 +1,59 @@
-# Emeris — host architecture
+# Running and sharing games
 
-Three layers. Product-specific code stays in the product tree; the shell is shared.
+## Development
 
-```
-native shell          emeris/shell/
-  → window, WebView2, lifecycle, packaging, native boundary
+`scripts/run.mjs` calls `runDev`. Game and Lab pages keep Vite alive until shortly after the last window closes. The hub listens on 127.0.0.1:5170 and accepts commands from its own origin.
 
-web runtime           src/main.ts · src/draw.ts · src/audio/ · src/view.ts (when present)
-  → renderer, audio, input translation, timing, host-side persistence/services
+The launcher uses `shell/out/EmerisShell.exe`, with a browser-window fallback. It checks project identity before reusing a server and leaves unrelated processes alone.
 
-world                 src/sim/
-  → simulation, entities, behaviour, identity, marks, world-defined Intent
-```
+A game opts into borderless fullscreen with `fullscreen: true` in `runDev` and `--fullscreen` on export. The window then covers the monitor, taskbar included. F11 or Alt+Enter switches to the framed window and back, and a page's own fullscreen request uses the same window.
 
-## Native shell (`emeris/shell/`)
+An optional `launch-cover.jpg` beside the development icon and packaged index shows loading progress. Play waits for the local server. Standalone URL launches retry during startup.
 
-**EmerisShell.exe** — generic WebView2 window. Not a game client. Not the Go project bootstrapper in `launcher/`.
+Window/startup exceptions are retained in `%LOCALAPPDATA%/Emeris/shell/shell.log`, including errors dismissed with Continue/Quit. Print Screen has no game-shell shortcut. Logging supplies diagnostics; it does not establish a screenshot fix.
 
-| Flag | Role |
-|------|------|
-| `--url` | Dev server or packaged entry (default `http://127.0.0.1:5173/`) |
-| `--title` | Window + taskbar label |
-| `--profile` | Isolated WebView2 profile dir under `%LOCALAPPDATA%\Emeris\shell\` |
-| `--icon` | Optional `.ico` for taskbar |
+## Local playtest editions
 
-Every 250 ms the shell posts `emeris-host-perf` to the page: CPU % and working set for **this window’s process tree** (shell + WebView2 browser / GPU / renderer). That is the global machine cost. It is not Adreno occupancy. Pages that do not listen can ignore it. Rebuild the shell after this changes (`npm run shell:build`).
+[Playtest Builds.cmd](Playtest%20Builds.cmd) lists the editions saved on this machine. Enter opens the selected edition in the native game window. The captured build runs from disk, independently of edits and local development servers. Each edition gets its own player profile. This workflow uses Node, the existing development shell and an installed WebView2 runtime.
 
-Build: `npm run shell:build` (once, needs .NET 8 SDK).
+| Command from Emeris | Result |
+|---|---|
+| `npm run playtest -- pin "../games/asterion/dist" asterion "Sanctuary candidate"` | Capture a completed production directory. The name identifies it in the launcher. |
+| `npm run playtest -- list` | Show available editions, short IDs and the selected edition. |
+| `npm run playtest -- use ID` | Verify all files and switch the default. Select a previous ID to switch back. |
+| `npm run playtest -- verify ID` | Compare the installed edition with its file manifest. |
+| `npm run playtest -- open ID` | Verify the edition and open it. Omitting the ID uses the selection. |
+| `npm run playtest:check` | Exercise duplicate publication, switching, interrupted staging and damaged builds headlessly. |
 
-Dev launch: `scripts/run.mjs` calls `runDev` in `scripts/dev.mjs`, which starts Vite, then opens the shell. Lifeline still owns dev-server lifetime until the shell does.
+Edition IDs cover the project key and delivered paths, lengths and hashes. Identical content retains its first label. Pinning verifies the staged build and leaves the selected edition unchanged. Capture source separately.
 
-## Web runtime
+## Paired recovery
 
-Everything that observes the world but is not the world itself:
+From Emeris, use the printed SHA-256 ID for SOURCE.
 
-- canvas / WebGL renderer sync
-- audio unlock + hear loop
-- pointer / keyboard → Intent translation
-- clock, pause, camera, viewport
-- host save envelope (localStorage, roster, etc.)
+| Command | Effect |
+|---|---|
+| `npm run recovery -- capture asterion --freeze` | Snapshot both working trees and lockfiles, including local edits and saved Lab data. Verify and retain installed dependencies for offline builds. |
+| `npm run recovery -- restore SOURCE NEW_FOLDER` | Recreate source in an absent directory. Existing destinations are refused. |
+| `npm run recovery -- prove SOURCE --offline` | Restore in a fresh location, verify dependencies, build and pin a local edition. Repeat to compare with its recorded digest. |
 
-A game's own renderer, HUD, and maps live here — in that game's `src/`, not in Emeris.
+Capture without `--freeze` uses less space and requires npm installation during proof. Use the recorded Node and npm versions on the same platform. Keep the whole `exports/recovery/` directory together. It holds private source, optional dependency copies and source-to-edition records. Editions live separately in `exports/playtests/`. Proof workspaces remain under `.cache/`. No automatic cleanup or off-device backup occurs.
 
-## World
+The [capture script](scripts/recovery.mjs) skips generated folders, hidden files except project metadata and gitignore, forks and selected credentials. Check custom inputs. Save browser drafts first. Profiles stay separate. If capture reports an unfinished save, reopen Music Lab before retrying.
 
-`src/sim/` — sovereign, serializable, no DOM/canvas/platform imports. Host and tests change it only through `step` / `createWorld` / `deserialize`.
+## Windows release
 
-## Sibling products
+Choose **Project info → Create Windows Release**. Share the complete output folder: it includes .NET and WebView2, so players need no development tools. Existing releases are preserved. This is a portable Windows x64 folder, not a single executable or installer.
 
-| Product | Shell profile | Runtime home |
-|---------|---------------|--------------|
-| Meadow (here) | `meadow` | `emeris/src/` |
-| Sibling game | its own key | `<game>/src/` |
-| Arena (fork) | `arena` | `emeris/forks/emeris-arena/src/` |
+For manual exports, see [export-game.mjs](scripts/export-game.mjs); [README](README.md) lists build commands.
 
-Sibling games import `emeris/scripts/dev.mjs` (their `run.mjs` is one `runDev({ root, port, key, title, icon })` call), `emeris/scripts/lifeline.mjs` (from `vite.config.ts`, with the same `key`), `emeris/src/sim/spine.ts`, `emeris/src/fps.ts` and `emeris/src/audio/kernel/` by relative path during development. Their Vite configs allow `../../emeris/src`. A release build bundles those files into the game, so a shipped game does not need this folder.
+## Where to look
 
-Same shell binary. Different title, icon, profile, and web runtime bundle.
+| Work | Source |
+|---|---|
+| Launch and server lifetime | `scripts/dev.mjs`, `shell.mjs`, `lifeline.mjs` |
+| Native flags, profiles, content mapping and navigation | `shell/Program.cs` |
+| Window-process CPU/RAM samples | `shell/HostPerf.cs`, `src/fps.ts` |
+| Packaging and runtime versions | `scripts/export-game.mjs`, `prepare-bundled-runtimes.ps1` |
+
+The game shell has no project-editing bridge. Third-party games must remain isolated from the authoring app. Browser publishing and remaining lifecycle work are in [PLAN](PLAN.md); app use is in [the app guide](companion/README.md).

@@ -1,82 +1,67 @@
-# Emeris — engine
+# Working with Emeris
 
-Emeris is a small deterministic engine for simulation-first games. TypeScript, browser canvas, ordinary code. The world is the source of truth.
+Games choose the TypeScript helpers they need. Emeris shares entity helpers, seeded randomness, JSON snapshots, procedural audio and launch/performance tools. The game owns mechanics, input, art and rendering. Asterion uses its own world generation and Three.js presentation.
 
-## Core vocabulary
+## Independence
 
-| Concept | Role |
-|---------|------|
-| **World** | Sole serializable citizen — extent, seed, tick, entities |
-| **Entity** | Identity + pose/motion + optional `local` |
-| **Identity** | What something *is* — registry with optional `behave` |
-| **Style** | Programmable interpretation — `frame` owns the picture; maps identities to Marks |
-| **Mark** | One appearance call; may read the world, never mutate it or use world RNG |
+Follow the [local-first principles](ROADMAP.md#2-foundational-principles). Keep agents external and project files creator-owned.
 
-**Intent** is one boundary crossing from host (or test) into the world — not a sixth peer. What Intent *means* is world-defined. Only `step` applies it.
+## The basic shape
 
-## World sovereignty
+| Name | Use |
+|---|---|
+| World | Serializable game state. |
+| Entity | Identity, position and optional local data. |
+| Identity | Registry description and behaviour. |
+| Style | Presentation of the whole world. |
+| Mark | How a Style draws one Entity. |
 
-- The world exists without an observer. Observers read; they never own state.
-- `step` advances the world by one valid transition (often time `dt`; sometimes a discrete commitment).
-- Marks / `frame` may read the world; never mutate it or draw from world RNG.
-- `src/sim/` must not import canvas, DOM, or platform APIs.
-- World extent is fixed at creation. The observer fits itself to the world — resizing a window never rebuilds it.
-- Host/tests change the world only through `step` / `createWorld` / `deserialize`, plus `loadWorld` for worlds that keep saves.
+The host passes game-specific input (Intent) to `step`. Headless simulation uses fixed steps and stored randomness for replay. Presentation reads state with separate randomness. The host owns camera and viewport.
 
-## Locked laws (short)
+Meadow attaches ongoing world behaviour to identities such as `day`. Other projects can supply their own simulation without adopting the Meadow lifecycle.
 
-1. **World is the only citizen.** Plain state you could serialize and rebuild the picture from.
-2. **Appearance is one idea; style is data.** Marks never mutate the world or use world RNG. Audio is the same idea: a PCM kernel plus a host that plays buffers. Recipes stay world-authored, like Marks. Lighting is Style data (fill, fog, optional key) — not a sixth name.
-3. **No scene graph or asset pipeline in the first core.** Identities + style + immediate draw.
-4. **Determinism.** World RNG in world state; fixed timestep. Same seed + same intents → same ticks.
-5. **Serializability is a live canary.** Plain JSON. `deserialize` restores a snapshot exactly. Saves from older builds go through a separate `loadWorld` that migrates them.
-6. **Identity is described data.** Behaviours hang off the registry, not switches in `step`. A rule for the whole world lives on one holder entity with its own identity (the meadow's `day`), not as a pass inside `step`.
-7. **Grow from demand.** No ECS, editors, networking, or 3D “for completeness.”
-8. **World/host boundary.** Viewport and camera are observer-only — never in World.
+## Project structure
 
-## Host stack
+Each game is an ordinary folder. The hub scans immediate children of the workspace games directory plus Meadow. Create a Blank or Meadow project there in Dev tools for automatic discovery. Projects elsewhere can run directly or open in Dev tools.
 
-Three layers — see [`HOST.md`](HOST.md):
+| Concern | Convention |
+|---|---|
+| Identity | [Meadow example](.emeris/project.json). Schema 1, unique lowercase key, display title and port. Avoid 5170, reserved by the hub. Keep the key stable for the player profile. |
+| Launch | `scripts/run.mjs` starts in the project root. New starters read the same metadata as Vite and the hub. Existing literal launchers work without a manifest. |
+| Configuration | Engine provenance uses engineMode and engineVersion when recorded. Gameplay settings stay in project source. |
+| Assets | Import assets from source or serve static files from `public/`. Keep editable resources local. |
+| Saves | Own the save schema and migrations in the game. Separate player data from authoring files and source checkpoints. |
+| Build | Package scripts and the lockfile define commands and versions. Vite writes `dist/`. Reserve `exports/` for local delivery. |
+| Documents | README and ordinary Markdown are optional. See [Dev tools](companion/README.md) for recognised headings. |
 
-| Layer | Where |
-|-------|--------|
-| Native shell | `shell/` — WebView2 window, lifecycle, packaging |
-| Web runtime | `src/main.ts`, `src/draw.ts`, `src/audio/` — observer services |
-| World | `src/sim/` — sovereign simulation |
+Invalid metadata and duplicate keys appear below the game cards. The hub skips ambiguous entries. A port can serve one running game at a time. See [paired recovery](HOST.md#paired-recovery) for linked builds.
 
-## Layout
+## Tool integration
 
-| Path | Role |
-|------|------|
-| `shell/` | Native WebView2 shell (`EmerisShell.exe`) — shared with sibling products |
-| `src/sim/` | Sovereign world (path name ≠ vocabulary) |
-| `src/sim/spine.ts` | World helpers shared by every Emeris world — rng, add/remove entity, `localOf`, serialize |
-| `src/style.ts` | Style (`frame` + Marks + lighting recipe) — observer |
-| `src/light.ts` | `LightingRecipe` — fill / fog / optional key |
-| `src/draw.ts` | Immediate render — observer |
-| `src/audio/` | PCM kernel + host; world-authored recipes. The kernel (`src/audio/kernel/`) is shared with sibling games |
-| `src/fps.ts` | Host frame meter — **F3**; adds shell CPU / RAM inside EmerisShell. Never World |
-| `src/main.ts` | Host: canvas, clock, Intent, draw, hear, HMR |
-| `scripts/` | Launch (`dev.mjs` `runDev`, `shell.mjs`, `lifeline.mjs` — shared with sibling games) + smoke |
+The hub and companion use [shared visual styles](companion/ui/system.css) and [keyboard navigation](companion/ui/controls.js) for view selectors. Keep tool-specific themes and editing shortcuts local. The [Dev log](companion/README.md) uses project-scoped source data and optional local Git history.
 
-## Run
+Register optional music adapters in [clients](lab/clients.ts) and their writable directories in [hub configuration](vite.hub.config.ts). Games own performances, instruments and catalogue IDs. Asterion bakes its own score. [Music Lab](MUSIC.md) owns playback, editing and storage. Pattern drawing, gestures and ruler navigation share [roll layout](src/lab/music/roll-layout.ts).
 
-```bash
-npm install
-npm run dev
-```
+## Save and update behaviour
 
-Headless canary: `npm run smoke`.
+`serialize` / `deserialize` restore exact same-build JSON; they do not validate or migrate old saves. Durable player data needs a game-owned loader. Source checkpoints protect files instead.
 
-| Key | Action |
-|-----|--------|
-| **Space** | Cycle style |
-| **P** / **R** | Snapshot / restore |
-| **N** | New seed |
-| **F3** | Frame counter (host only) |
+Linked projects see shared edits on reload/build. Copied starters update deliberately; published games keep their bundled code. Preserve both source trees and check affected clients before shared updates. Package labels do not currently pin revisions or guarantee snapshot compatibility.
 
-Edit `src/style.ts` while running — HMR reinterprets; world state stays.
+Documents use relative paths and byte hashes. Music Sets use catalogue IDs and hashes of parsed JSON. Both [compare revisions](src/lab/resource.js) before applying edits. Documents stage one replacement. Set batches journal changes for recovery.
 
-## AI-assisted development
+## Source routes
 
-This tree is ordinary TypeScript. Docs and structure are meant to help coding assistants orient quickly. Use AI, or ignore it — the runtime does not depend on it.
+| Work | Location |
+|---|---|
+| Shared entity/RNG/JSON | `src/sim/spine.ts` |
+| Shared sound/performance | `src/audio/kernel/`, `src/fps.ts` |
+| Music Lab (layer timeline, edits, saved feedback) | `src/lab/music/`, `scripts/lab-store.mjs` |
+| World Lab | [Seeded operations](src/lab/world/composition.ts), [canvas](src/lab/world/studio.ts), optional [region adapter](lab/asterion-region.ts) |
+| Emeris app on port 5170 | `hub/`, `scripts/hub.mjs`, `scripts/hub-api.mjs` |
+| Meadow simulation | `src/sim/` |
+| Meadow host/art | `src/main.ts`, `style.ts`, `draw.ts`, `light.ts`, `audio/`, `development.ts` |
+| Launch/window | `scripts/`, `shell/` |
+| App/starters | `companion/`, `scaffolding/`, `templates/` in the framework repository |
+
+Fix shared helpers at their source. Let new game systems settle locally before extracting reusable parts. Sprites, textures, models, recorded audio and procedural art are all welcome. See the project's [README](README.md) for commands.

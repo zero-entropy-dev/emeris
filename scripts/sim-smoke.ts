@@ -4,6 +4,7 @@
  */
 import { grainOf, same } from "../src/audio/kernel/index.ts";
 import { airBed, rustlePcm } from "../src/audio/meadow.ts";
+import { random } from "../src/sim/spine.ts";
 import {
   DAY_SECONDS,
   createWorld,
@@ -21,6 +22,20 @@ import {
 const STEP = 1 / 60;
 const EMPTY = {};
 
+// Compare the original seeded sequence and the point where the old counter lost bits.
+for(const seed of [42,0xffffffff,4917758 * 0x6d2b79f5,Number.MAX_SAFE_INTEGER]){
+  const host={rngState:seed};
+  let expected=BigInt(seed);
+  for(let i=0;i<1024;i++){
+    expected=(expected+0x6d2b79f5n)&0xffffffffn;
+    let t=Number(expected);
+    t=Math.imul(t^(t>>>15),t|1);
+    t^=t+Math.imul(t^(t>>>7),t|61);
+    if(random(host)!==((t^(t>>>14))>>>0)/4294967296 || host.rngState!==Number(expected))
+      throw Error("Seeded stream diverged at "+seed+" + "+i);
+  }
+}
+
 const world = createWorld(800, 600, 42);
 
 for (let i = 0; i < 120; i++) {
@@ -36,6 +51,16 @@ for (let i = 0; i < 120; i++) {
 if (serialize(again) !== snap) {
   console.error("sim-smoke FAIL: deterministic replay mismatch");
   process.exit(1);
+}
+
+// Compare a restored branch against the independently created, uninterrupted world.
+const continued = deserialize(snap);
+for (let i = 0; i < 600; i++) {
+  step(continued, STEP, EMPTY);
+  step(again, STEP, EMPTY);
+}
+if (serialize(continued) !== serialize(again)) {
+  throw new Error("snapshot continuation mismatch");
 }
 
 const creatures = world.entities.filter((e) => e.identity === "creature");

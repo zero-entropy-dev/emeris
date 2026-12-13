@@ -3,8 +3,10 @@
  * EmerisShell (or the browser fallback). Dev only — a release build bundles the
  * game and never touches this file.
  */
-import { execSync } from "node:child_process";
 import { createConnection } from "node:net";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { openShell } from "./shell.mjs";
 
 function inIde() {
@@ -43,7 +45,7 @@ function reachable(port, timeoutMs = 120) {
 }
 
 /** True only when the listener on this port is this project's dev server. */
-async function ours(url, key, root) {
+export async function ownsServer(url, key, root) {
   try {
     const res = await fetch(`${url}__lifeline/id`, { signal: AbortSignal.timeout(400) });
     const info = res.ok ? await res.json() : null;
@@ -53,59 +55,37 @@ async function ours(url, key, root) {
   }
 }
 
-/** Only used when something foreign squats the port — never on the fast path. */
-function freePort(port) {
-  try {
-    const out = execSync("netstat -ano", { encoding: "utf8" });
-    const pids = new Set();
-    for (const line of out.split(/\r?\n/)) {
-      if (!line.includes("LISTENING") || !line.includes(`:${port}`)) continue;
-      const pid = line.trim().split(/\s+/).pop();
-      if (/^\d+$/.test(pid ?? "") && pid !== "0") pids.add(pid);
-    }
-    for (const pid of pids) {
-      try {
-        execSync(`taskkill /PID ${pid} /T /F`, { stdio: "ignore" });
-      } catch {
-        /* already gone */
-      }
-    }
-  } catch {
-    /* nothing listening */
-  }
-}
-
 /**
- * @param {{ root: string, port: number, key: string, title: string, profile?: string, icon?: string }} opts
+ * @param {{ root: string, port: number, key: string, title: string, profile?: string, icon?: string, frame?: string, fullscreen?: boolean }} opts
  * `key` must match the key passed to `lifeline()` in the project's vite.config.
  */
 export async function runDev(opts) {
-  const { root, port, key, title, profile = key, icon } = opts;
+  const { root, port, key, title, profile = key, icon, frame, fullscreen } = opts;
   const url = `http://127.0.0.1:${port}/`;
   const windowed = wantWindow(key);
   const open = () => {
-    if (windowed) openShell({ url, title, profile, icon });
+    if (windowed) openShell({ url: url + (opts.path ?? ""), title, profile, icon, frame, fullscreen, serverReady: true });
   };
 
-  if ((await reachable(port)) && (await ours(url, key, root))) {
+  if (await reachable(port)) {
+    if (!await ownsServer(url, key, root)) throw new Error(`Port ${port} belongs to another application. Close it yourself or choose a different project port. Emeris has left it running.`);
     open();
     process.exit(0);
   }
 
   const serve = async () => {
-    const { createServer } = await import("vite");
-    const server = await createServer({ root });
-    await server.listen();
+    // The companion prepares native helpers for the project's installed tools.
+    // Loading Emeris's own Vite here bypasses those versions on linked games.
+    const vitePackage = createRequire(join(root, "package.json")).resolve("vite/package.json");
+    const { createServer } = await import(pathToFileURL(join(dirname(vitePackage), "dist/node/index.js")).href);
+    // The hub passes its own Vite config and the folder it serves.
+    const server = await createServer({ root: opts.serverRoot ?? root, ...(opts.config ? { configFile: opts.config } : {}) });
+    try { await server.listen(); }
+    catch (error) { await server.close(); throw error; }
     return server;
   };
 
-  let server;
-  try {
-    server = await serve();
-  } catch {
-    freePort(port);
-    server = await serve();
-  }
+  const server = await serve();
 
   open();
   server.printUrls();

@@ -1,6 +1,6 @@
 # {{PROJECT_TITLE}}
 
-An Emeris project — TypeScript, browser canvas, the world as source of truth.
+An Emeris framework project — TypeScript, browser canvas, the world as source of truth.
 
 This is a **blank** starter: engine spine plus a minimal world (not the Demo Meadow). A few landmarks and wanderers prove the loop works — replace them with your game. Begin with [`ENGINE.md`](ENGINE.md).
 
@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-[http://127.0.0.1:5173/](http://127.0.0.1:5173/) · **Run and Debug → Run project**
+Use the URL printed at startup or **Run and Debug → Run project**. The title, key and port live in `.emeris/project.json`. Keep the key stable for the same player profile.
 
 Headless: `npm run smoke`
 

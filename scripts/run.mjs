@@ -2,10 +2,6 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runDev } from "./dev.mjs";
+import { project } from "./projects.mjs";
 
-await runDev({
-  root: join(dirname(fileURLToPath(import.meta.url)), ".."),
-  port: 5173,
-  key: "meadow",
-  title: "Emeris",
-});
+await runDev(project(join(dirname(fileURLToPath(import.meta.url)), "..")));

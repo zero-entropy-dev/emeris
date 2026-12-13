@@ -1,0 +1,67 @@
+/* Visual size and pointer target are deliberately independent. */
+.ml input[type=range],.listen .ls-volume input[type=range]{
+  --knob:12px;--track:5px;--tint:var(--c,var(--accent,var(--gold)));
+  --rail:color-mix(in srgb,var(--text,#eee) 14%,transparent);
+  --strip:linear-gradient(to right,var(--tint) var(--progress,50%),var(--rail) var(--progress,50%));
+  --ring:0 0 0 1px #0004,0 1px 3px #0006;
+  --cap:linear-gradient(#fff4,transparent 55%,#0002),var(--tint);
+  appearance:none;touch-action:none;cursor:ew-resize;padding:0;margin:0;border:none;
+  background:transparent;height:22px;opacity:1;vertical-align:middle;
+}
+.ml input.ml-rowvol[type=range]{--knob:9px;--track:3px;height:16px;bottom:1px;--cap:var(--text)}
+.ml .ml-kit-rack input[type=range]{--knob:10px;--track:4px;height:20px}
+.ml input.ml-fade-bar[type=range]{
+  --strip:linear-gradient(to right,var(--tint) 0 var(--fill),var(--rail) var(--fill) var(--limit),var(--hair) var(--limit) 100%);
+}
+.listen .ls-seek input{touch-action:none}
+:is(.ml,.listen .ls-volume) input[type=range]:enabled:is(:hover,:active,:focus-visible){
+  --ring:0 0 0 3px color-mix(in srgb,var(--tint) 20%,transparent),0 1px 3px #0006;
+  --rail:color-mix(in srgb,var(--text,#eee) 23%,transparent);
+}
+:is(.ml,.listen .ls-volume) input[type=range]:disabled{opacity:.35;cursor:default}
+:is(.ml,.listen .ls-volume) input[type=range]::-webkit-slider-runnable-track{
+  height:var(--track);border-radius:8px;background:linear-gradient(#fff2,transparent 65%),var(--strip);
+  box-shadow:inset 0 1px 1px #0003,0 1px #fff1;
+}
+:is(.ml,.listen .ls-volume) input[type=range]::-webkit-slider-thumb{
+  appearance:none;box-sizing:border-box;border:0;border-radius:50%;width:var(--knob);height:var(--knob);
+  margin-top:calc((var(--track) - var(--knob))/2);background:var(--cap);box-shadow:var(--ring);transition:box-shadow 80ms,opacity 80ms;
+}
+.ml .ml-row:not(:hover) .ml-rowvol:not(:focus-visible,:active)::-webkit-slider-thumb{opacity:0}
+:is(.ml,.listen .ls-volume) input[type=range]::-moz-range-track{
+  height:var(--track);border-radius:8px;background:linear-gradient(#fff2,transparent 65%),var(--strip);
+  box-shadow:inset 0 1px 1px #0003,0 1px #fff1;
+}
+:is(.ml,.listen .ls-volume) input[type=range]::-moz-range-thumb{
+  appearance:none;box-sizing:border-box;border:0;border-radius:50%;width:var(--knob);height:var(--knob);
+  background:var(--cap);box-shadow:var(--ring);transition:box-shadow 80ms,opacity 80ms;
+}
+.ml .ml-row:not(:hover) .ml-rowvol:not(:focus-visible,:active)::-moz-range-thumb{opacity:0}
+
+/* Keep transport readouts stationary while the numbers change. */
+.ml .ml-field{gap:1px}
+.ml .ml-field .row{gap:.35rem}
+.ml .ml-field output{min-width:7ch}
+.ml .ml-top,.ml .ml-transport{padding-block:.28rem}
+.ml .ml-btn{padding:.3rem .6rem;border-radius:.42rem}
+.ml .ml-seg-b{padding:.28rem .65rem}
+.ml .ml-transport,.ml .ml-top,.ml .ml-pe-head{
+  background-image:linear-gradient(#ffffff04,transparent);box-shadow:inset 0 -1px #0002;
+}
+.ml :is(.ml-nudge,.ml-stepper button,.ml-zoomhead button,.ml-transport .ml-btn,.ml-seg-b[aria-pressed=true],.ml-play),
+.listen .ls-transport button{
+  background-image:linear-gradient(#ffffff0d,#ffffff02 65%,#0001);
+  box-shadow:inset 0 1px #ffffff0e,0 1px 2px #0002;
+}
+.ml .ml-play{background-image:linear-gradient(#fff3,transparent 65%,#0001);box-shadow:inset 0 1px #fff5,0 0 0 3px var(--glow),0 2px 5px #0004}
+:is(.ml,.listen) button:not(:disabled){
+  transition:background-color 85ms,color 85ms,border-color 85ms,box-shadow 85ms,filter 70ms;
+}
+:is(.ml,.listen) button:enabled:hover{filter:brightness(1.12)}
+.ml :is(.ml-nudge,.ml-stepper button,.ml-zoomhead button,.ml-seg-b):enabled:hover{
+  color:var(--accent);background-color:color-mix(in srgb,var(--accent) 12%,transparent)
+}
+:is(.ml,.listen) button:enabled:active{
+  transition:none;filter:brightness(.93);box-shadow:inset 0 1px 3px #0004;
+}
+:is(.ml,.listen) :is(button,input[type=range]):focus-visible{outline:2px solid var(--focus,var(--gold));outline-offset:1px}

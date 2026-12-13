@@ -9,6 +9,7 @@ import {
   type Intent,
 } from "./sim";
 import { styles } from "./style";
+import type { mountDevelopment } from "./development";
 
 const canvasEl = document.querySelector<HTMLCanvasElement>("#view");
 if (!canvasEl) throw new Error("missing #view canvas");
@@ -33,6 +34,9 @@ let world = createWorld(viewW, viewH);
 let snapshot: string | null = null;
 let accumulator = 0;
 let seedCounter = world.seed;
+let paused = false;
+let snapshotInfo: { seed: number; tick: number } | null = null;
+let development: ReturnType<typeof mountDevelopment> | undefined;
 
 function activeStyle() {
   return activeStyles[styleIndex % activeStyles.length]!;
@@ -53,12 +57,61 @@ function resizeCanvas(): void {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 
-/** New world matching the current window (single screen). */
-function newWorld(seed: number): void {
-  world = createWorld(viewW, viewH, seed);
+/** New seeds use the current window; restart passes the original extent. */
+function newWorld(seed: number, width = viewW, height = viewH): void {
+  world = createWorld(width, height, seed);
   accumulator = 0;
   audio.reset();
   updateHint();
+}
+
+function setPaused(value: boolean): void {
+  paused = value;
+  accumulator = 0;
+  last = performance.now();
+  if (paused || document.hidden) audio.suspend();
+  else audio.unlock();
+  development?.announce(paused ? "Paused. Step advances exactly one tick." : "Running.");
+}
+
+function captureSnapshot(): void {
+  snapshot = serialize(world);
+  snapshotInfo = { seed: world.seed, tick: world.tick };
+  updateHint();
+  development?.announce(`Snapshot captured at tick ${world.tick}. Replaces the previous snapshot; kept until page reload.`);
+}
+
+function restoreSnapshot(): void {
+  if (!snapshot) return;
+  world = deserialize(snapshot);
+  accumulator = 0;
+  last = performance.now();
+  audio.reset();
+  updateHint();
+  development?.announce(`Restored seed ${world.seed} at tick ${world.tick}. ${paused ? "Still paused." : "Running."}`);
+}
+
+function selectStyle(index: number): void {
+  styleIndex = index;
+  updateHint();
+  development?.announce(`Style: ${activeStyle().name}. World state preserved.`);
+}
+
+function restart(): void {
+  newWorld(world.seed, world.width, world.height);
+  development?.announce(`Restarted seed ${world.seed} at its original size. ${paused ? "Still paused." : "Running."}`);
+}
+
+function nextSeed(): void {
+  seedCounter += 1;
+  newWorld(seedCounter);
+  development?.announce(`New seed ${world.seed}. ${paused ? "Still paused." : "Running."}`);
+}
+
+function singleStep(): void {
+  if (!paused) return;
+  step(world, STEP, EMPTY_INTENT);
+  development?.announce(`Advanced one tick to ${world.tick}. Still paused.`);
 }
 
 resizeCanvas();
@@ -68,26 +121,31 @@ window.addEventListener("resize", resizeCanvas);
 updateHint();
 
 window.addEventListener("keydown", (e) => {
-  audio.unlock();
+  if (e.defaultPrevented || e.isComposing || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target instanceof Element) {
+    if (e.target.closest("input, textarea, select, [contenteditable]")) return;
+    if (e.target.closest("button") && (e.code === "Space" || e.code === "Enter")) return;
+  }
+  if (!paused) audio.unlock();
   if (e.code === "Space") {
     e.preventDefault();
-    styleIndex = (styleIndex + 1) % activeStyles.length;
-    updateHint();
+    selectStyle((styleIndex + 1) % activeStyles.length);
   } else if (e.code === "KeyP") {
     e.preventDefault();
-    snapshot = serialize(world);
-    updateHint();
+    captureSnapshot();
   } else if (e.code === "KeyR") {
     e.preventDefault();
-    if (!snapshot) return;
-    world = deserialize(snapshot);
-    accumulator = 0;
-    audio.reset();
-    updateHint();
+    restoreSnapshot();
   } else if (e.code === "KeyN") {
     e.preventDefault();
-    seedCounter += 1;
-    newWorld(seedCounter);
+    if (import.meta.env.DEV && e.shiftKey) restart();
+    else nextSeed();
+  } else if (import.meta.env.DEV && e.code === "KeyK") {
+    e.preventDefault();
+    setPaused(!paused);
+  } else if (import.meta.env.DEV && e.code === "Period") {
+    e.preventDefault();
+    singleStep();
   } else if (e.code === "F3") {
     e.preventDefault();
     toggleFps(fps);
@@ -101,23 +159,43 @@ function frame(now: number): void {
   const frameDt = Math.min(0.05, (now - last) / 1000);
   last = now;
 
-  accumulator += frameDt;
-  while (accumulator >= STEP) {
-    step(world, STEP, EMPTY_INTENT);
-    accumulator -= STEP;
+  if (!paused) {
+    accumulator += frameDt;
+    while (accumulator >= STEP) {
+      step(world, STEP, EMPTY_INTENT);
+      accumulator -= STEP;
+    }
   }
 
   draw(ctx, world, activeStyle(), { width: viewW, height: viewH });
-  audio.hear(world, activeStyle(), frameDt);
+  development?.paint(ctx, { width: viewW, height: viewH });
+  if (!paused) audio.hear(world, activeStyle(), frameDt);
   sampleFps(fps, now);
   paintFps(ctx, fps, viewW);
+  development?.update(now);
   requestAnimationFrame(frame);
 }
 
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) audio.suspend();
+  if (document.hidden || paused) audio.suspend();
   else audio.resume();
 });
+
+canvas.addEventListener("pointerdown", () => {
+  if (!paused) audio.unlock();
+});
+
+if (import.meta.env.DEV) {
+  void import("./development").then(({ mountDevelopment }) => {
+    development = mountDevelopment(canvas, () => ({
+      world, paused, styles: activeStyles.map((style) => style.name), styleIndex,
+      snapshot: snapshotInfo,
+    }), {
+      pause: () => setPaused(!paused), step: singleStep, restart, newSeed: nextSeed,
+      capture: captureSnapshot, restore: restoreSnapshot, style: selectStyle,
+    });
+  });
+}
 
 requestAnimationFrame(frame);
 
@@ -127,5 +205,6 @@ if (import.meta.hot) {
     activeStyles = mod.styles;
     if (styleIndex >= activeStyles.length) styleIndex = 0;
     updateHint();
+    development?.announce("Appearance reloaded. World state preserved.");
   });
 }

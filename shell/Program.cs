@@ -299,7 +299,9 @@ internal static class Program
                             return;
                         }
                     }
-                    if (ev.IsSuccess) ArmHostPerf(core);
+                    // Only game windows display the process-tree meter. The hub
+                    // would otherwise enumerate every Windows process four times a second.
+                    if (ev.IsSuccess && _opts.Profile != "emeris-hub") ArmHostPerf(core);
                 };
 
                 if (_opts.Content is { } content)

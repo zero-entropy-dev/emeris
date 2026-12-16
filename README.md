@@ -1,14 +1,16 @@
 # Emeris
 
-Emeris combines a TypeScript game framework, Windows development tools, Music Lab and experimental World Lab.
+Emeris is a modular creative ecosystem with a TypeScript game engine. See the [founding principles](ROADMAP.md#2-foundational-principles).
 
 ## Current state
 
-Meadow runs independently. Music, Listen, region previews and linked checks require Asterion in `../games/asterion`. [Version](package.json).
+World creation runs independently. Music, Listen, region previews and linked checks require Asterion in `../games/asterion`. [Version](package.json).
 
-Open [Open Emeris.cmd](Open%20Emeris.cmd) or run `npm run hub`. **Games** opens current source with Play. **Music Lab** edits tracks and **Listen** plays the soundtrack. **Dev tools** opens the separately built companion for project files, checks and recovery.
+Launch [Open Emeris.cmd](Open%20Emeris.cmd) or `npm run hub`. **Games** plays current source. **Dev tools** opens the Windows companion for project files, checks and recovery.
 
-**World Lab** keeps one optional brief per browser. Click the canvas to mark places. **Layout tools** reveals generation, connections and examples. Scale sets the initial point count. Canvas experiments last until reload.
+**Observatory** (`npm run hub -- observatory`) shows live dev logs and current source. [Activity](ROADMAP.md#31-observatory) separates recorded days from file-date estimates.
+
+**[World Lab](WORLD.md)** opens on continuous space. Grow or trace overlapping regions. Landscape remains in the world menu. [Meadow](ENGINE.md#editing-the-meadow) retains **Brief & layout** and the [visualiser](MUSIC.md#visualiser).
 
 ## Where to start
 
@@ -34,7 +36,7 @@ Run here. Initial setup: `npm install`.
 | `npm run dev` | Open the meadow. |
 | `npx tsc --noEmit` / `npm run smoke` | Check src / run headless regression checks. |
 | `npm run lab:check` | Type-check the hub, Labs and linked adapters. |
-| `npm run world:check` / `npm run world:linked` | Test canvas / verify Asterion example. |
+| `npm run world:check` / `npm run world:linked` | Test World Lab / verify linked examples. |
 | `npm run docs:check` / `npm run docs:test` | Audit Emeris documentation / test the checker. |
 | `npm run build` | Production web files in `dist`. |
 | `npm run shell:build` | Development game window; requires .NET SDK. |
@@ -43,7 +45,7 @@ Run here. Initial setup: `npm install`.
 | `npm run companion:check` | Publish app, then run native/UI checks; creates outputs. |
 | `npm run pack:templates` | Starter archives; [assembly notes](scaffolding/README.md). |
 
-## Meadow controls
+## Standalone Meadow controls
 
 Space changes style; P/R snapshots/restores; N changes seed. Development: K pauses, period steps, Shift+N restarts the seed; Inspect copies read-only evidence.
 

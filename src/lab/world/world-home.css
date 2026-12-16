@@ -1,0 +1,88 @@
+.world-home:not([hidden]){
+  display:flex;flex-direction:column;isolation:isolate;position:relative;height:100%;min-height:410px;
+  color:#f3f5fc;background:#0d111a;overflow:hidden;font:15px/1.4 var(--em-font)
+}
+.world-home [hidden]{display:none!important}
+.wh-air,.wh-light{position:absolute;inset:0;z-index:-1;pointer-events:none}
+.wh-air{background:#020916 url("./creation/atmosphere.png") center/cover;transition:opacity 1.4s ease}
+.wh-light{background:radial-gradient(190px at var(--x,-500px) var(--y,-500px),#66baff12,transparent)}
+.world-home button,.world-home input{background:transparent;color:inherit;font:inherit;cursor:pointer;border:none;padding:8px 12px;border-radius:9px}
+.world-home button:disabled{opacity:.35;cursor:default}
+.world-home button:enabled:hover,.world-home button[aria-pressed=true]{color:#abe7df}
+.world-home header{display:flex;align-items:center;padding:10px 2%;gap:3px;color:#d5dae9}
+.world-home header button{font-size:22px}
+.world-home header [data-world=save]{font-size:14px}
+.world-home header [data-world=menu]{margin-right:auto;font:italic 23px Georgia,serif;color:#fff2de;display:flex;gap:12px;align-items:center;max-width:55%}
+.world-home header span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.world-home header small{font:16px system-ui}
+.wh-menu{position:absolute;top:58px;left:2%;width:min(345px,94%);padding:12px;z-index:5;
+  background:#101825f7;max-height:calc(100% - 80px);overflow:auto;border:1px solid #afc5e133;border-radius:16px;box-shadow:0 12px 60px #0007}
+.wh-menu button,.wh-menu input{width:100%;text-align:left;overflow-wrap:anywhere;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.wh-menu input{background:#090e18;cursor:text;margin-bottom:8px}
+.wh-menu button:hover{background:#b4cfff0d}
+.wh-menu small{color:#99abba;white-space:nowrap;font-size:12px}
+.wh-load{padding-left:12px;border-left:1px solid #d9f5ff30}
+.wh-saved{display:flex;align-items:center}
+.wh-saved button:first-child{min-width:0}
+.wh-saved button:last-child{width:auto;font-size:20px;color:#debab5}
+.wh-space{position:absolute;inset:60px 0 90px;container-type:size;touch-action:none;outline:none;user-select:none}
+.wh-space:focus-visible{outline:1px solid #ffffff40;outline-offset:-1px}
+.wh-space canvas{position:absolute;pointer-events:none}
+.wh-piece{height:auto;transform:translate(-50%,-50%);transition:filter .2s}
+.wh-piece.active{filter:drop-shadow(0 0 7px #cce3ff40)}
+.wh-controls,.world-home output{position:absolute;z-index:2;align-self:center;max-width:95%;text-align:center}
+.wh-controls{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;top:60px;padding:3px 9px;gap:9px;
+  background:#0b1422dd;border:1px solid #dce7ff1f;border-radius:24px;font-size:14px;backdrop-filter:blur(12px)}
+.wh-controls label{display:flex;align-items:center;gap:6px;color:#c2cbe0}
+.wh-controls input{width:clamp(64px,6vw,105px);padding:0;accent-color:#a7dacc}
+.wh-controls input[type=color]{width:28px;height:28px}
+.wh-controls [data-world=remove]{font-size:22px;padding:0 9px}
+.world-home output{bottom:104px;color:#e4f0ff;background:#0b1422df;padding:7px 16px;border-radius:15px;pointer-events:none}
+.world-home output:empty{display:none}
+.wh-actions{position:absolute;bottom:0;display:flex;align-self:center;align-items:end;justify-content:center;gap:clamp(18px,5.5vw,114px);padding:0 0 clamp(22px,5vh,80px)}
+.wh-actions button{display:grid;justify-items:center;gap:6px;font-size:clamp(16px,1.35vw,22px);padding:0;min-width:78px}
+.wh-actions canvas{width:clamp(76px,12vh,125px);height:auto;filter:drop-shadow(0 0 10px var(--glow));transition:transform .28s,filter .25s}
+.wh-actions [data-world=generate]{--glow:#ffbf687d}
+.wh-actions [data-world=create]{--glow:#5f9dff91}
+.wh-actions [data-world=import]{--glow:#a384ff75}
+.wh-actions button:is(:hover,:focus-visible,[aria-pressed=true]) canvas{transform:translateY(-4px) scale(1.1);filter:drop-shadow(0 0 16px var(--glow)) brightness(1.28)}
+.wh-actions button:active canvas{transform:scale(.92)}
+.wh-busy .wh-actions{padding-bottom:12px;gap:28px}
+.wh-busy .wh-actions button{font-size:14px}
+.wh-busy .wh-actions canvas{width:42px}
+.wh-busy .wh-light{opacity:.25}
+.wh-drop .wh-space{outline:1px dashed #b0d8ff;outline-offset:-12px}
+.world-home.wh-empty{
+  background:radial-gradient(ellipse at center,#1a2021,#101415 78%);
+  font:13px/1.4 Bahnschrift,"Segoe UI",sans-serif;letter-spacing:.035em;color:#e2e7e5
+}
+.wh-empty :is(.wh-actions,.wh-air),.world-home:not(.wh-empty) .wh-invite{display:none}
+.wh-empty :is(button,input,output,.wh-menu,.wh-controls){border-radius:0}
+.wh-empty header{position:relative;z-index:1;pointer-events:none;color:#ced6d4}
+.wh-empty header button{pointer-events:auto}
+.wh-empty header [data-world=menu],.wh-empty header [data-world=save]{font:inherit;letter-spacing:inherit}
+.wh-empty .wh-menu,.wh-empty .wh-controls{background:#151a1b;border-color:#cadad92b}
+.wh-empty .wh-controls{top:auto;bottom:22px;font-size:13px}
+.wh-empty .wh-space{inset:0;transform-origin:0 0}
+.wh-invite{position:absolute;bottom:34px;align-self:center;color:#b6c2c0;pointer-events:none}
+.wh-space .wh-lamp{
+  aspect-ratio:1;mix-blend-mode:screen;
+  --pool:radial-gradient(circle closest-side,#fff9e9 1px,var(--lamp) 3%,color-mix(in srgb,var(--lamp) 52%,transparent) 19%,color-mix(in srgb,var(--lamp) 13%,transparent) 54%,transparent);
+  background:var(--pool)
+}
+.wh-space .wh-lamp.active{filter:none;
+  background-image:radial-gradient(circle,transparent 6px,#fff9 6px 7px,transparent 7px),var(--pool)}
+@keyframes wh-enter{from{opacity:0;transform:translateY(6px)}}
+@media(prefers-reduced-motion:no-preference){
+  .wh-actions{animation:wh-enter .48s ease-out}
+  .wh-actions canvas,.wh-actions{transition:width .36s,transform .3s,filter .3s,padding .36s,gap .36s}
+  .wh-air{animation:wh-drift 36s ease-in-out infinite alternate}
+  .wh-busy .wh-air{animation-play-state:paused}
+  @keyframes wh-drift{to{transform:scale(1.045) translate(.6%,-.75%)}}
+}
+@media(max-width:700px){
+  .wh-controls{gap:5px;font-size:13px;top:55px}
+  .wh-controls button{padding:4px}
+  .wh-actions{gap:12px}
+  .world-home header button{padding:6px}
+}

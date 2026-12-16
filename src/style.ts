@@ -10,7 +10,7 @@ import { CLEAR_FOG, meadowLight, type LightingRecipe } from "./light";
 import { dayOf, isNight, populationPressure, type Entity, type Identity, type World } from "./sim";
 
 /** Host viewport in CSS pixels — observer only, never written into World. */
-export type View = { width: number; height: number };
+export type View = { width: number; height: number; chrome?: boolean };
 
 export type Mark = (
   ctx: CanvasRenderingContext2D,
@@ -136,7 +136,7 @@ function makeFrame(
     ctx.restore();
 
     ctx.save();
-    paintChrome(ctx, world, ink, muted);
+    if (view.chrome !== false) paintChrome(ctx, world, ink, muted);
     ctx.restore();
   };
 }

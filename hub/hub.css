@@ -64,7 +64,7 @@ main{flex:1;min-height:0;position:relative}
 /* Music Lab fills the area under the top bar. */
 #lab .ml{height:100%}
 /* In the Music Lab the whole window is the Lab: the app's bar steps away and only the Emeris mark stays, top left, to go home. */
-body[data-tab=lab] .top{display:none}
+body:is([data-tab=lab],[data-tab=listen]) .top{display:none}
 .home{display:none;position:fixed;left:.7rem;top:.5rem;z-index:100;width:34px;height:34px;align-items:center;justify-content:center;border-radius:.6rem;transition:background .15s,transform .15s}
 .home img{border-radius:8px;display:block}
 .home:hover{background:#ffffff12;transform:scale(1.06)}
@@ -79,4 +79,5 @@ body{font-family:var(--em-font)}
 .card .state,.card .err,.card .play{font-size:12px}
 .card .play{min-height:32px;border-radius:var(--em-radius)}
 #projectIssues{max-width:1100px;margin:18px auto;color:var(--em-gold);text-align:left}
-@media(max-width:640px){.top{gap:6px;padding-inline:8px}.brand span,.dev svg{display:none}.tabs{margin:0}.tabs button,.top .dev{padding-inline:8px}}
+@media(max-width:782px){.top{gap:6px;padding-inline:8px}.brand span,.dev svg{display:none}.tabs{margin:0}.tabs button,.top .dev{padding-inline:8px}}
+@media(max-width:520px){.top .tabs{overflow-x:auto}.top .dev{white-space:nowrap}.tabs button{white-space:nowrap}}

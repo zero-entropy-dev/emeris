@@ -8,8 +8,9 @@ import { labStore } from "./scripts/lab-store.mjs";
 import { lifeline } from "./scripts/lifeline.mjs";
 
 /**
- * The Emeris app: games, Music Lab and the optional Dev tools in one small window. The Lab and each game's adapter
- * load only when the Lab tab is opened. A new Lab client needs a line in `lab/clients.ts` and one here.
+ * hubApi serves Observatory's selected records behind the local host check.
+ * Keep Waymark outside Vite's filesystem allowlist. Only its log and notes are exposed.
+ * Music Lab adapters load on demand. A new client needs an entry here and in lab/clients.ts.
  */
 const here = (path: string) => normalizePath(fileURLToPath(new URL(path, import.meta.url)));
 const games: Record<string, string> = {

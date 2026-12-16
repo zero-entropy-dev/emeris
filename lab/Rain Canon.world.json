@@ -1,0 +1,102 @@
+{
+  "format": "emeris-world",
+  "version": 1,
+  "title": "Rain Canon",
+  "seed": 523,
+  "source": {
+    "type": "resonance",
+    "bpm": 68,
+    "scale": "minor",
+    "network": "mesh",
+    "reach": 127,
+    "twist": 92,
+    "bend": 0,
+    "wires": []
+  },
+  "kinds": [
+    {
+      "id": "cloud",
+      "name": "Clouds",
+      "count": 4,
+      "spacing": 245,
+      "placement": "scatter",
+      "target": "",
+      "rule": "near",
+      "distance": 125,
+      "mark": "stamp",
+      "color": "#ffd594",
+      "size": 31,
+      "points": 5,
+      "text": "☁",
+      "stamp": [
+        "000000000",
+        "000011000",
+        "000111100",
+        "011111110",
+        "111111111",
+        "111111111",
+        "000000000",
+        "001001010",
+        "010010100"
+      ],
+      "action": "clock",
+      "rate": 5
+    },
+    {
+      "id": "drop",
+      "name": "Raindrops",
+      "count": 37,
+      "spacing": 39,
+      "placement": "scatter",
+      "target": "cloud",
+      "rule": "near",
+      "distance": 157,
+      "mark": "stamp",
+      "color": "#74dbff",
+      "size": 10,
+      "points": 5,
+      "text": "☁",
+      "stamp": [
+        "000010000",
+        "000010000",
+        "000111000",
+        "000111000",
+        "001111100",
+        "011111110",
+        "011111110",
+        "001111100",
+        "000111000"
+      ],
+      "action": "echo",
+      "rate": 5
+    },
+    {
+      "id": "ring",
+      "name": "Ripples",
+      "count": 20,
+      "spacing": 74,
+      "placement": "scatter",
+      "target": "cloud",
+      "rule": "apart",
+      "distance": 115,
+      "mark": "ring",
+      "color": "#e3c3ff",
+      "size": 15,
+      "points": 5,
+      "text": "☁",
+      "stamp": [
+        "000000000",
+        "000011000",
+        "000111100",
+        "011111110",
+        "111111111",
+        "111111111",
+        "000000000",
+        "001001010",
+        "010010100"
+      ],
+      "action": "bell",
+      "rate": 5
+    }
+  ]
+}

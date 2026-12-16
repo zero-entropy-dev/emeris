@@ -1,3 +1,4 @@
+import { songSpan } from "./song-length";
 import { drumSources, voiceHit } from "./kit";
 import { patternFamily, strike } from "./model";
 import { presetNotes } from "./presets";
@@ -74,5 +75,6 @@ export function bakeTrack<N extends LabNote>(adapter:LabAdapter<N>,perf:LabPerfo
   }
   const ratio=edits.tempo||1;
   const notes=heard.map(n=>({...n,time:n.time/ratio,duration:n.duration/ratio})).sort((a,b)=>a.time-b.time);
-  return {notes,sections:perf.sections.map(s=>({name:s.name,from:s.from/ratio,until:s.until/ratio})),seconds:perf.seconds/ratio,bar:perf.bar/ratio};
+  const span=songSpan(perf,edits);
+  return {notes,sections:span.sections.map(s=>({name:s.name,from:s.from/ratio,until:s.until/ratio})),seconds:span.seconds/ratio,bar:perf.bar/ratio};
 }

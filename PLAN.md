@@ -2,33 +2,25 @@
 
 ## Next work
 
-Waymark is the main game. Emeris is the main side project. Continue individual games on their own schedules. A game feature can ship independently of shared tools.
+### Asterion — the lost shore
 
-**[World Lab 5.1](ROADMAP.md#51-first-experiment) is ready for laptop review.** Keep the [five core concepts](ENGINE.md#the-basic-shape) unchanged. Generator belongs to tooling. Consider Relation for the core if practical use demonstrates a need. Constraint remains undecided.
+Asterion leads. Follow its roadmap for the next walk. Does waking the tide change where the player wants to go? Use the existing coast comparisons, chart and isolated walks. Keep placement, movement and scoring decisions in Asterion.
 
-1. How should creators switch between refining one result and changing the rules for future runs?
-2. Which relationships are useful across different subjects, and what would a shared Relation make easier?
-3. When regenerating, what can the creator keep and how do we handle conflicting choices?
+Fix shared faults where they live. When a task repeatedly gets in the way of making the game, try the smallest useful improvement to the relevant instrument. A game pass can finish without any Emeris changes.
 
-**Review.** Try skipping the brief. Then describe a game, choose Room and scatter points. Return to the brief and change to World. Existing points should survive. Clear and scatter again to test the new scale.
+## Available when needed
 
-**Acceptance.** Run `npm run world:check` independently. Use `npm run world:linked` to compare the optional region example with Asterion for seeds 1, 42 and 98765.
+Keep Music Lab and saved Sets available for the score. Verify the chosen Set reaches the title when changing playback. Use Observatory for project context and Dev tools for recovery.
 
-**Music Lab** uses instrument presets on pitched layers. Leave full instrument editing for later. The planned integration task is to choose and verify the saved Set used for Asterion’s title music.
+Keep [World Lab](WORLD.md) files editable. Use `npm run world:linked` for Salt Road layer coverage and region parity when changing linked previews.
 
-**Installation check.** Both starters passed document creation, editing and reopening from a separate Windows folder with bundled runtimes and developer tools off PATH. A fresh machine still needs an interactive launch and playable build test.
+## Deferred
 
-On the laptop, check Piano Roll navigation, key previews and linked repeats against a familiar song. Review Architecture Lab, the compact project list, daily Dev log, dark title bar and document editor.
+Pause generic world authoring, the Meadow artwork experiment and new lab development. Keep [Fork](lab/Fork.meadow.json) as an undo example. Revisit these ideas when an actual task calls for them.
 
-**Product direction.** Launch with a useful free version of Emeris. Keep the full stable suite free for commercial and personal use. Favour a single optional supporter tier at around $5–10 a month to fund continued development.
+**Observatory Codebase.** Compare a real refactor with a local checkpoint. Follow dependencies and open a function definition before retiring the Architecture Lab dialog. Keep Dev tools available.
 
-## Then
-
-**Architecture Lab.** Evaluate the simulation map and checkpoint comparisons before extending [coverage](ROADMAP.md#77-architecture-lab) beyond src/sim. Check whether the view helps trace real changes.
-
-Keep project workflows optional.
-
-The [review](REVIEW.md) records the initial findings. Project identity, Set recovery and paired builds now have working implementations.
+See the [initial review](REVIEW.md) and [distribution plan](ROADMAP.md#9-distribution).
 
 ## Deferred
 

@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 // Target, ceiling. Private notes are optional in a fresh checkout.
 const budgets = {
   "README.md":[500,700], "ENGINE.md":[700,950], "HOST.md":[700,950],
-  "PLAN.md":[450,650], "MUSIC.md":[750,1000], "ROADMAP.md":[3000,3500],
+  "PLAN.md":[450,650], "MUSIC.md":[750,1000], "WORLD.md":[850,1100], "ROADMAP.md":[3000,3500],
   "REVIEW.md":[1100,1400], "PUBLISHING.md":[1200,1500],
   "companion/README.md":[850,1100], "companion/guide.md":[450,650],
   "scaffolding/README.md":[300,450], "AGENTS.md":[450,650], "HISTORY.md":[850,1100],

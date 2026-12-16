@@ -11,7 +11,10 @@
 .listen button:enabled:hover,.listen button[aria-pressed=true]{color:var(--gold)}
 .listen :is(button,select,input):focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 .ls-head,.ls-title,.ls-summary,.ls-times,.ls-volume,.ls-transport{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.ls-head{align-items:end}
+.ls-head{align-items:center;flex-wrap:wrap}
+.listen .ls-back{color:var(--gold);padding:8px 0}
+.ls-status{margin:auto;text-align:center;color:var(--muted)}
+.ls-status:empty,.ls-status:not(:empty) + .ls-body,.ls-head label:has(select:empty){display:none}
 .ls-head label{display:flex;align-items:center;gap:14px}
 .ls-head select{font:500 14px/1.4 "Segoe UI",system-ui,sans-serif;color:#eee6d7;background:#1a262a;border:1px solid #ffffff25;padding:9px 12px;border-radius:7px;max-width:clamp(230px,30vw,370px);cursor:pointer;text-overflow:ellipsis}
 .ls-body{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(310px,1fr);flex:1;min-height:0;gap:clamp(36px,5vw,84px)}

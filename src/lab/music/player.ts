@@ -82,13 +82,15 @@ export class LabPlayer<N extends LabNote>{
   setEdits(edits:TrackEdits,bypass:boolean){
     const before=this.running?this.enginePosition():0;
     const ratioBefore=this.ratio;
-    this.edits=edits;this.bypass=bypass;
+    // The editor mutates its object before notifying us. Keep the previous rate
+    // until the current bar has been read against the old transport anchor.
+    this.edits={...edits};this.bypass=bypass;
     this.applyGains();
     if(!this.running||!this.context)return;
     // Replace everything not yet sounding so the change is heard at once.
     const now=this.context.currentTime;
     for(const voice of [...this.live])if(voice.at>now+.01){voice.stop(now);this.live.delete(voice);}
-    this.begin(before,now+.02,false);
+    this.begin(before,ratioBefore===this.ratio?now+.02:now,false);
     if(ratioBefore!==this.ratio)this.changed();
   }
 

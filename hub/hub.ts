@@ -4,6 +4,7 @@
 import "../companion/ui/system.css";
 import "../companion/ui/controls.js";
 import type { EditorControls, TrackPosition } from "../src/lab/music";
+import { saltRoad } from "../lab/clients";
 import type { ListeningPage } from "../src/lab/music/listen";
 type Game = { key: string; title: string; port: number; running: boolean; cover: boolean; blurb: string; base: string; accent: string };
 
@@ -35,33 +36,51 @@ function note(text: string, ms = 3500) {
 }
 
 // ---------- tabs ----------
-type Tab = "games" | "lab" | "listen" | "world";
+type Tab = "games" | "lab" | "listen" | "world" | "observatory";
+let observatory:Promise<void>|undefined;
 let worldPage:Promise<void>|undefined;
+let showMeadow:(()=>void)|undefined;
 function openWorld(){
   const host=$("#world");
   worldPage??=import("../src/lab/world/studio").then(({mountWorld})=>{
-    mountWorld(host);
+    showMeadow=mountWorld(host,visualiseSaltRoad);
   }).catch(error=>{
     worldPage=undefined;
     host.textContent="Could not open World Lab. "+String(error);
   });
 }
-let labMounted = false, labLoading = false;
+function visualiseSaltRoad(){
+  show("listen",{id:saltRoad.track,bars:0,playing:false,visualise:true});
+}
+let labMounted = false, labLoading = false, studioHash = "";
 let editor:EditorControls|undefined, listener:ListeningPage|undefined, route=0;
 function show(tab: Tab, at?:TrackPosition) {
   const ticket=++route;
-  if(tab==="listen")editor?.pause();
-  if(tab==="lab")listener?.pause();
+  if(tab==="listen"){
+    if(document.body.dataset.tab==="lab")studioHash=location.hash;
+    editor?.pause();
+  }
+  if(tab!=="listen")listener?.pause();
   for (const button of document.querySelectorAll<HTMLElement>(".tabs button")) button.setAttribute("aria-selected", String(button.dataset.tab === tab));
   document.body.dataset.tab = tab;
   $("#games").hidden = tab !== "games";
+  $("#observatory").hidden = tab !== "observatory";
   $("#world").hidden = tab !== "world";
   $("#lab").hidden = tab !== "lab";
   $("#listen").hidden = tab !== "listen";
   // The tab lives in the query string; the Music Lab keeps the hash for the track it has open.
   const url = new URL(location.href); url.searchParams.set("tab", tab);
+  if(tab==="lab"&&!at&&studioHash)url.hash=studioHash;
   history.replaceState(null, "", url);
-  if(tab==="world"){document.title="World Lab · Emeris";openWorld();}
+  if(tab==="observatory"){
+    document.title="Observatory · Emeris";
+    const host=$("#observatory");
+    observatory??=import("./observatory").then(({mount})=>mount(host)).catch(error=>{
+      observatory=undefined;
+      host.textContent="Could not open Observatory. "+String(error);
+    });
+  }
+  else if(tab==="world"){document.title="World Lab · Emeris";openWorld();}
   else if(tab==="listen")void openListener(ticket,at);
   else if(tab==="lab"){
     document.title="Music Lab · Emeris";
@@ -88,7 +107,15 @@ function card(game: Game) {
   const meta = document.createElement("div"); meta.className = "meta"; meta.append(state, play);
   const body = document.createElement("div"); body.className = "body"; body.append(title, blurb);
   item.append(cover, logo, body, meta);
+  if(game.key==="meadow")play.textContent="World Lab";
   const run = async () => {
+    if(game.key==="meadow"){
+      show("world");
+      const ticket=route;
+      await worldPage;
+      if(ticket===route)showMeadow?.();
+      return;
+    }
     if(play.disabled)return;
     play.disabled = true; item.querySelector(".err")?.remove();
     play.textContent="Starting…";
@@ -137,7 +164,11 @@ async function openListener(ticket:number,at?:TrackPosition){
       listener=mountListener(host,adapter,position=>show("lab",position));
     }
     await listener.enter(at);
-  }catch(error){if(ticket===route){host.textContent="Could not load the listening page. "+String(error);listener=undefined;}}
+  }catch(error){if(ticket===route){
+    listener=undefined;
+    show("lab");
+    note("Could not open Listen. "+String(error));
+  }}
 }
 async function openLab() {
   if (labMounted || labLoading) return;
@@ -150,7 +181,7 @@ async function openLab() {
     // Links in the Lab's header point at the game's own dev server.
     const links = (adapter.links ?? []).map(link => ({ label: link.label, href: new URL(link.href, client.dev).href }));
     mountMusicLab($("#lab"), { ...adapter, links: links.filter(link => !/\/index\.html$/.test(link.href)) }, {
-      onListen:position=>show("listen",position), onReady:controls=>{editor=controls;},
+      onListen:()=>show("listen"), onReady:controls=>{editor=controls;},
       games: clients.map(c => ({ id: c.id, name: c.name })),
       onGame: id => { localStorage.setItem("emeris-lab-game", id); location.hash = ""; location.reload(); },
     });
@@ -191,4 +222,5 @@ dev.addEventListener("click", async () => {
 });
 
 const initial=new URLSearchParams(location.search).get("tab");
-show(initial==="listen"||initial==="lab"||initial==="world"?initial:"games");
+if(initial==="road")visualiseSaltRoad();
+else show(initial==="listen"||initial==="lab"||initial==="world"||initial==="observatory"?initial:"games");

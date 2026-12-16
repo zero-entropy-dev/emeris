@@ -26,6 +26,8 @@
 #wb :focus-visible{outline:1px solid #d2b77d;outline-offset:4px}
 #wb button{cursor:pointer;padding:6px 12px;border:1px solid #354347;color:#b5c6c7}
 #wb button[data-open]{background:#1b3031;border-color:#436663;color:#ade3d6}
+#wb button[data-study]{margin-left:7px;color:#eccb94;border-color:#796447;background:#251f18}
+#wb button[data-study]:hover{color:#fff1d7;border-color:#f0cd8f}
 #wb button:hover{border-color:#d2b77d;color:#f4dfb4}
 .wb-foot{display:flex;justify-content:space-between;gap:8px;margin-top:16px;color:#91a3a4;font:11px var(--em-mono)}
 @media(max-width:900px){#wb .wb-orbit{opacity:.25}.wb-sheet{margin-inline:auto}}

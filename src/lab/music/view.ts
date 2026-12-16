@@ -10,11 +10,13 @@ import { drawPatternRoll } from "./roll-render";
 import { bindRuler,type LoopRange } from "./roll-ruler";
 import { bindNotes } from "./roll-input";
 import { arrangeRows, alignToBar, defaultSeed, patternFamily, strike } from "./model";
+import { songSpan,changeSongBars } from "./song-length";
 import { canPlace,resizePattern,detachPlacement } from "./pattern-length";
 import { sharedTones } from "./theory";
 import { fades, type NoteFades, audible, clampLayer, cleanState, clock, decibels, describeState, layerEdit, layerIsNeutral, neutralEdits, noteEditCount,
   type LabAdapter, type LabNote, type LabPerformance, type LayerEdit, type Marker, type PatternDef, type TrackEdits, type TrackState } from "./model";
 import { LabPlayer } from "./player";
+import { playbackFrames } from "../visibility";
 import { presetsFor, presetName } from "./presets";
 import { presetMenu } from "./preset-menu";
 import type { SetGroup, SetInfo } from "./sets";
@@ -58,10 +60,10 @@ const soloToggle=(title:string,onclick:()=>void)=>h("button",{
 
 
 /** `games` turns the game tag in the header into a picker (the standalone Emeris Music Lab, which serves several games). */
-export type TrackPosition={id:string;bars:number;playing:boolean};
+export type TrackPosition={id:string;bars:number;playing:boolean;visualise?:boolean};
 export type EditorControls={pause:()=>void;open:(track:TrackPosition)=>Promise<void>};
 export type LabHostOptions={games?:readonly {id:string;name:string}[];onGame?:(id:string)=>void;
-  onListen?:(track:TrackPosition)=>void;onReady?:(controls:EditorControls)=>void};
+  onListen?:()=>void;onReady?:(controls:EditorControls)=>void};
 
 export function mountMusicLab<N extends LabNote>(host:HTMLElement,adapter:LabAdapter<N>,options:LabHostOptions={}){
   const root=h("div",{class:"ml","data-theme":localStorage.getItem("emeris-lab-theme")??adapter.theme,
@@ -70,11 +72,14 @@ export function mountMusicLab<N extends LabNote>(host:HTMLElement,adapter:LabAda
   bindRanges(root);
   let state:TrackState;
   let perf:LabPerformance<N>|undefined;
+  let written:LabPerformance<N>|undefined;
+  const timeline=()=>perf?perf.seconds+8*perf.bar:0;
+  const songClock=(t:number)=>clock(t/state.edits.tempo);
   let layers:Layer<N>[]=[];
   let rows=new Map<string,Row<N>>();
   let selected="";
   let looping=false,loop:{from:number;to:number}|undefined;
-  let zoom=10,minZoom=2,sx=0,rowH=14,clipW=900,drawQueued=false,disposed=false,frame=0;
+  let zoom=10,minZoom=2,sx=0,rowH=14,clipW=900,drawQueued=false,disposed=false;
   let view:"arrange"|"roll"=localStorage.getItem("emeris-lab-view")==="roll"?"roll":"arrange";
   let shown=new Set<string>(),unsaved=new Set<string>();
   /** Focus mode: the layer you edit is solid, the others are ghosts. Mix: every shown layer at similar strength. */
@@ -112,7 +117,7 @@ export function mountMusicLab<N extends LabNote>(host:HTMLElement,adapter:LabAda
     reloadButton.disabled=status==="saving";
     saveButton.dataset.dirty=String(status==="draft");
   },adapter);
-  const player=new LabPlayer<N>(adapter,()=>paint(),()=>{
+  const player=new LabPlayer<N>(adapter,()=>frames.refresh(),()=>{
     if(setIndex>=0)void playInOrder(setIndex+1);
   });
   const tonic=()=>perf?.scale?.tonic??state.key;
@@ -176,7 +181,7 @@ export function mountMusicLab<N extends LabNote>(host:HTMLElement,adapter:LabAda
     return el;
   };
   root.append(grip("tracks"));
-  const themeSelect=h("select",{"aria-label":"Theme",onchange:()=>{
+  const themeSelect=h("select",{"aria-label":"Theme",title:"Studio theme",onchange:()=>{
     root.dataset.theme=themeSelect.value;localStorage.setItem("emeris-lab-theme",themeSelect.value);readPalette();recolour();scheduleDraw();
   }},...THEMES.map(([id,name])=>h("option",{value:id,text:name})));
   themeSelect.value=root.dataset.theme!;
@@ -286,12 +291,6 @@ export function mountMusicLab<N extends LabNote>(host:HTMLElement,adapter:LabAda
   const seg=(value:"arrange"|"roll",label:string)=>h("button",{class:"ml-seg-b","aria-pressed":String(view===value),text:label,"data-v":value,
     onclick:()=>{view=value;localStorage.setItem("emeris-lab-view",value);syncView();}});
   const viewSeg=h("div",{class:"ml-seg"},seg("arrange","Arrange"),seg("roll","Piano roll"));
-  if(options.onListen)viewSeg.append(h("button",{class:"ml-seg-b",text:"Listen",title:"Open the listening page",onclick:()=>{
-    if(!perf)return;
-    pausePattern();
-    const at={id:info.id,bars:player.position()/perf.bar,playing:player.playing};
-    stopSet();options.onListen?.(at);
-  }}));
   const guidance=h("aside",{id:"ml-guidance",popover:"auto",class:"ml-guidance","aria-label":"Composition guidance"},
     h("header",{},h("h3",{text:adapter.title+" · Composition guidance"}),
       h("button",{class:"ml-btn",text:"Close",popovertarget:"ml-guidance",popovertargetaction:"hide"})),
@@ -303,7 +302,12 @@ export function mountMusicLab<N extends LabNote>(host:HTMLElement,adapter:LabAda
       ?h("select",{class:"ml-project ml-gamepick","aria-label":"Game",title:"Switch to another game's music",onchange:(e:Event)=>options.onGame?.((e.currentTarget as HTMLSelectElement).value)},
         ...options.games.map(g=>h("option",{value:g.id,text:g.name,...(g.id===adapter.id?{selected:"true"}:{})})))
       :h("span",{class:"ml-project",title:"The game these tracks belong to",text:adapter.title}),titleEl,viewSeg,
-    h("nav",{},...(adapter.links??[]).map(link=>h("a",{href:link.href,text:link.label})),saveEl,reloadButton,saveButton,setsButton,...(adapter.guidance?.length?[guideButton]:[]),themeSelect,tracksButton));
+    h("nav",{"aria-label":"Studio tools"},
+      h("div",{class:"ml-tools"},saveEl,reloadButton,saveButton,setsButton),
+      h("div",{class:"ml-tools"},tracksButton,...(adapter.guidance?.length?[guideButton]:[]),themeSelect,
+        ...(adapter.links??[]).map(link=>h("a",{href:link.href,text:link.label})))));
+  if(options.onListen)top.append(h("button",{class:"ml-btn ml-listen",title:"Play saved sets and open the visualiser",onclick:options.onListen},
+    icon("M3 15v-3a9 9 0 0 1 18 0v3 M3 14a2 2 0 0 1 2-2h2v9H5a2 2 0 0 1-2-2z M21 14a2 2 0 0 0-2-2h-2v9h2a2 2 0 0 0 2-2z"),"Listen"));
 
   const search=h("input",{class:"ml-search",type:"search",placeholder:"Find a track",oninput:()=>renderTracks(),"aria-label":"Find a track"});
   const list=h("ul",{class:"ml-list"});
@@ -350,10 +354,7 @@ export function mountMusicLab<N extends LabNote>(host:HTMLElement,adapter:LabAda
   let setIndex=-1,loadTicket=0;
   const setPlay=h("button",{class:"ml-btn","aria-pressed":"false",text:"Play set",title:"Play the working tracks in order from the first song",
     onclick:()=>{
-      if(options.onListen){
-        pausePattern();
-        stopSet();options.onListen({id:adapter.tracks[0]!.id,bars:0,playing:true});
-      }else if(setIndex<0)void playInOrder(0);else stopSet();
+      if(setIndex<0)void playInOrder(0);else stopSet();
     }});
   const stepSong=(by:number,label:string,path:string)=>h("button",{class:"ml-btn","aria-label":label,title:label,
     onclick:()=>void playInOrder(setIndex+by)},icon(path));
@@ -409,7 +410,7 @@ export function mountMusicLab<N extends LabNote>(host:HTMLElement,adapter:LabAda
   const masterOut=h("output");
   const meter=h("div",{class:"ml-meter"},h("i"));
   const transport=h("section",{class:"ml-transport","aria-label":"Transport"},
-    playButton,clockEl,sequence,
+    playButton,clockEl,...(options.onListen?[]:[sequence]),
     h("div",{class:"ml-field"},"Tempo",h("div",{class:"row"},tempoStep("−",-1),tempoRange,tempoStep("+",1),tempoOut)),
     h("div",{class:"ml-field"},"Volume",h("div",{class:"row"},masterRange,masterOut)),
     h("div",{class:"ml-spacer"}),
@@ -476,11 +477,14 @@ export function mountMusicLab<N extends LabNote>(host:HTMLElement,adapter:LabAda
   // The overview: the whole track in one strip. Drag or click to move the view.
   const miniCanvas=h("canvas");
   const miniClip=h("div",{class:"ml-clip ml-miniclip",title:"Overview of the whole track. Click or drag to move the view."},miniCanvas);
-  const mini=h("div",{class:"ml-mini"},h("div",{class:"ml-lhead"},"Overview"),miniClip);
+  const songLength=h("output",{"aria-label":"Song length"});
+  const shorter=h("button",{text:"−4",title:"Remove up to four empty bars","aria-label":"Remove up to four empty bars",onclick:()=>extendSong(-4)});
+  const longer=h("button",{text:"+4",title:"Add four bars at the end of the song","aria-label":"Extend song by four bars",onclick:()=>extendSong(4)});
+  const mini=h("div",{class:"ml-mini"},h("div",{class:"ml-lhead ml-song-length"},shorter,songLength,longer),miniClip);
   // The pattern editor lives here when the selected row is in pattern mode.
   const dock=h("div",{class:"ml-dock"});
   let dockMark:(()=>void)|undefined,lastDockPos=-1;
-  const patternPlayer=new LabPlayer<N>(adapter,()=>dockTick?.(),undefined,true);
+  const patternPlayer=new LabPlayer<N>(adapter,()=>{lastDockPos=-1;frames.refresh();},undefined,true);
   let preview:{name:string;id:string;length:number}|undefined;
   let patternLoop=true,patternRange:LoopRange|undefined,patternFocus=false;
   let divisions=4;
@@ -681,7 +685,7 @@ export function mountMusicLab<N extends LabNote>(host:HTMLElement,adapter:LabAda
   function measure(){
     const atFit=zoom<=minZoom*1.002;
     clipW=Math.max(200,rulerClip.clientWidth);
-    if(perf){minZoom=Math.max(1,(clipW-6)/perf.seconds);if(atFit&&view==="arrange"&&zoom!==minZoom)setZoom(minZoom,0);}
+    if(perf){minZoom=Math.max(1,(clipW-6)/timeline());if(atFit&&view==="arrange"&&zoom!==minZoom)setZoom(minZoom,0);}
     fitLanes();
     if(dockActive()&&dock.clientWidth&&Math.abs(dock.clientWidth-dockWidth)>2)renderDock();
   }
@@ -806,7 +810,37 @@ export function mountMusicLab<N extends LabNote>(host:HTMLElement,adapter:LabAda
     if(settled){pushNotes();persist();}
     syncControls();syncNote();scheduleDraw();
   }
+  function syncLength(relayout=true){
+    if(!perf||!written)return;
+    const span=songSpan(written,state.edits);
+    songLength.textContent=span.bars+" bars";
+    shorter.disabled=span.seconds<=span.required+1e-6;
+    if(perf.seconds===span.seconds)return;
+    // The player and editor share this performance, never the adapter's original.
+    perf.seconds=span.seconds;perf.sections=span.sections;
+    if(!relayout)return;
+    if(loop&&loop.to>span.seconds){
+      if(loop.from>=span.seconds){loop=undefined;looping=false;}
+      else loop.to=span.seconds;
+      applyLoop();
+    }
+    if(!player.playing)player.seek(player.position());
+    const fit=zoom<=minZoom*1.002;
+    minZoom=Math.max(1,(clipW-6)/timeline());
+    setZoom(fit?minZoom:zoom,0);
+    paint();
+  }
+  function extendSong(delta:number){
+    if(!written||!perf)return;
+    remember();
+    const span=songSpan(written,state.edits);
+    state.edits.songBars=changeSongBars(span,perf.bar,delta);
+    noteChanged([],true);
+    if(dockActive())syncDock();
+    hscroll.scrollLeft=Math.max(0,perf.seconds*zoom-clipW*.8);
+  }
   function pushNotes(){
+    syncLength();
     player.setNotes(layers.filter(l=>!l.virtual).flatMap(l=>l.notes));
     if(preview&&dockActive())syncPreview(preview.name,preview.id);
   }
@@ -870,12 +904,12 @@ export function mountMusicLab<N extends LabNote>(host:HTMLElement,adapter:LabAda
       if(resume)void patternPlayer.play();
     }
   }
-  const snapshot=(restoreMix=false)=>JSON.stringify({restoreMix,n:state.edits.notes,a:state.edits.added,p:state.edits.patterns,
+  const snapshot=(restoreMix=false)=>JSON.stringify({restoreMix,songBars:state.edits.songBars,n:state.edits.notes,a:state.edits.added,p:state.edits.patterns,
     lanes:state.edits.drumLanes,mix:Object.fromEntries(kitMembers().map(l=>[l.name,state.edits.layers[l.name]??null]))});
   function remember(restoreMix=false){undoStack.push(snapshot(restoreMix));if(undoStack.length>100)undoStack.shift();redoStack=[];syncNote();}
   function restore(text:string){
     const data=JSON.parse(text),changed=JSON.stringify(state.edits.drumLanes)!==JSON.stringify(data.lanes);
-    state.edits.notes=data.n;state.edits.added=data.a;state.edits.patterns=data.p??{};
+    state.edits.songBars=data.songBars;state.edits.notes=data.n;state.edits.added=data.a;state.edits.patterns=data.p??{};
     if(changed||data.restoreMix){
       for(const lane of kitMembers())delete state.edits.layers[lane.name];
       for(const id in data.mix)if(data.mix[id])state.edits.layers[id]=data.mix[id];
@@ -1438,7 +1472,7 @@ export function mountMusicLab<N extends LabNote>(host:HTMLElement,adapter:LabAda
     const id=newId(),bar=barSeconds(),at=Math.floor(player.position()/bar)*bar;
     state.edits.drumLanes=[{id:drumId(),sound:sound.id,tune:0,name:presetName(sound.id)}];
     state.edits.patterns[KIT]={patterns:[{id,name:"Beat",length:bar*4,notes:[]}],
-      clips:[{id:newId(),at,pattern:id,length:Math.min(bar*4,perf.seconds-at)}]};
+      clips:[{id:newId(),at,pattern:id,length:bar*4}]};
     collapsed.delete("Drums");rebuildLanes();noteChanged([KIT],true);openEditor(KIT);
   }
   function drumEditor(bank:DrumBank<N>){
@@ -1660,7 +1694,7 @@ export function mountMusicLab<N extends LabNote>(host:HTMLElement,adapter:LabAda
     const setBars=(value:number)=>{
       if(!Number.isFinite(value))return;
       const next=clamp(Math.round(value*2)/2,.5,32)*bar;
-      if(Math.abs(next-len)>1e-6)editBlock(()=>resizePattern(pattern,def,next,total));
+      if(Math.abs(next-len)>1e-6)editBlock(()=>resizePattern(pattern,def,next,Infinity));
     };
     const defChips=pattern.patterns.map(d=>h("button",{class:"ml-lchip","aria-pressed":String(d.id===defId),
       title:`${pattern.clips.filter(c=>c.pattern===d.id).length} placement(s). Select a block in Arrange and click a pattern to swap it.`,
@@ -1699,7 +1733,7 @@ export function mountMusicLab<N extends LabNote>(host:HTMLElement,adapter:LabAda
       onclick:(e:MouseEvent)=>{
         if(!target)return;
         const at=target.at+direction*bar*(e.shiftKey?4:1);
-        if(!canPlace(pattern,target,at,total)){position.textContent="No space";return;}
+        if(!canPlace(pattern,target,at,Infinity)){position.textContent="No space";return;}
         editBlock(()=>{target.at=Math.max(0,at);selClip={layer:name,id:target.id};});
       }});
     const position=h("output",{text:target?"Bar "+(1+Math.floor(target.at/bar+1e-6)):"Unplaced"});
@@ -2006,6 +2040,7 @@ export function mountMusicLab<N extends LabNote>(host:HTMLElement,adapter:LabAda
       // Sections are only a whisper here (the ruler names them): no bright lines that could read as loop edges.
       if(i%2){ink(ctx,.025);ctx.fillRect(x,0,(section.until-section.from)*zoom,height);}
     });
+    drawExtra(ctx,height,zoom,sx);
     const showBeats=bar*zoom/beats>16;
     // Zoomed out, bar lines thin out to every 4th, 8th or 16th bar so they never turn into a texture.
     let step=Math.max(1,Math.ceil(9/(bar*zoom)));
@@ -2020,9 +2055,17 @@ export function mountMusicLab<N extends LabNote>(host:HTMLElement,adapter:LabAda
     ctx.globalAlpha=1;
   }
 
+  // The spare grid accepts drops without making an unedited song play extra silence.
+  function drawExtra(ctx:CanvasRenderingContext2D,height:number,scale:number,offset:number){
+    if(!perf)return;
+    const x=Math.round(perf.seconds*scale-offset),width=timeline()*scale-offset-x;
+    ink(ctx,.05,palette["--accent"]);ctx.fillRect(x,0,width,height);
+    ink(ctx,.65,palette["--accent"]);ctx.fillRect(x,0,1,height);
+    ctx.globalAlpha=1;
+  }
   function drawRuler(){
     if(!perf)return;
-    const height=44,ctx=size(rulerCanvas,clipW,height),bar=barSeconds(),t0=sx/zoom,t1=(sx+clipW)/zoom;
+    const height=rulerClip.clientHeight||34,ctx=size(rulerCanvas,clipW,height),bar=barSeconds(),t0=sx/zoom,t1=(sx+clipW)/zoom;
     perf.sections.forEach((section,i)=>{
       if(section.until<t0||section.from>t1)return;
       const x=section.from*zoom-sx,w=(section.until-section.from)*zoom;
@@ -2033,13 +2076,19 @@ export function mountMusicLab<N extends LabNote>(host:HTMLElement,adapter:LabAda
       ink(ctx,.85);ctx.font="600 10px system-ui";ctx.textBaseline="top";
       ctx.fillText(section.name.toUpperCase(),Math.max(x,0)+6,6);ctx.restore();
     });
+    drawExtra(ctx,height,zoom,sx);
+    const end=perf.seconds*zoom-sx;
+    if(end<clipW){
+      ink(ctx,.9,palette["--accent"]);ctx.font="600 10px system-ui";ctx.textBaseline="top";
+      ctx.fillText(clipW-end>104?"END  ·  Drop here":"END",Math.max(0,end)+5,6);
+    }
     ctx.font="10px ui-monospace,Consolas,monospace";ctx.textBaseline="alphabetic";
     const every=Math.max(1,Math.ceil(54/(bar*zoom)));
     for(let n=Math.max(0,Math.floor(t0/bar/every)*every);n*bar<=t1;n+=every){
       const x=n*bar*zoom-sx;
       ink(ctx,.6);ctx.fillRect(Math.round(x),height-9,1,9);
-      ink(ctx,.75);ctx.fillText(String(n+1),x+4,height-14);
-      if(bar*zoom*every>70){ink(ctx,.45);ctx.fillText(clock(n*bar),x+4,height-3);}
+      ink(ctx,.75);ctx.fillText(String(n+1),x+4,height-4);
+      if(bar*zoom*every>70&&n*bar<=perf.seconds){ink(ctx,.45);ctx.fillText(songClock(n*bar),x+31,height-4);}
     }
     ctx.globalAlpha=1;
   }
@@ -2277,7 +2326,7 @@ export function mountMusicLab<N extends LabNote>(host:HTMLElement,adapter:LabAda
 
   function drawMini(){
     if(!perf)return;
-    const W=miniClip.clientWidth||clipW,H=34,ctx=size(miniCanvas,W,H),k=W/perf.seconds,bar=barSeconds();
+    const W=miniClip.clientWidth||clipW,H=34,ctx=size(miniCanvas,W,H),k=W/timeline(),bar=barSeconds();
     perf.sections.forEach((s,i)=>{
       ink(ctx,i%2?.09:.04);ctx.fillRect(s.from*k,0,(s.until-s.from)*k,H);
       ink(ctx,.3,palette["--accent"]);ctx.fillRect(Math.round(s.from*k),0,1,H);
@@ -2300,6 +2349,7 @@ export function mountMusicLab<N extends LabNote>(host:HTMLElement,adapter:LabAda
       }
       flush();
     }
+    drawExtra(ctx,H,k,0);
     // The part of the track on screen, and the playhead.
     ctx.globalAlpha=1;
     const vx=sx/zoom*k,vw=Math.min(W-vx,clipW/zoom*k);
@@ -2313,7 +2363,7 @@ export function mountMusicLab<N extends LabNote>(host:HTMLElement,adapter:LabAda
   let miniDrag=false;
   const miniGo=(event:PointerEvent)=>{
     if(!perf)return;
-    const rect=miniClip.getBoundingClientRect(),t=(event.clientX-rect.left)/rect.width*perf.seconds;
+    const rect=miniClip.getBoundingClientRect(),t=(event.clientX-rect.left)/rect.width*timeline();
     hscroll.scrollLeft=Math.max(0,t*zoom-clipW/2);
   };
   miniClip.addEventListener("pointerdown",event=>{miniDrag=true;miniClip.setPointerCapture(event.pointerId);miniGo(event);});
@@ -2395,7 +2445,7 @@ export function mountMusicLab<N extends LabNote>(host:HTMLElement,adapter:LabAda
     if(stage.dataset.view==="arrange")arrangeTop=scroll;
     stage.dataset.view=view;
     syncDock();renderPalette();if(perf)syncNote();
-    for(const button of viewSeg.querySelectorAll<HTMLElement>(".ml-seg-b"))button.setAttribute("aria-pressed",String(button.dataset.v===view));
+    for(const button of viewSeg.querySelectorAll<HTMLElement>("[data-v]"))button.setAttribute("aria-pressed",String(button.dataset.v===view));
     requestAnimationFrame(()=>{measure();if(view==="arrange")rowsV.scrollTop=arrangeTop;scheduleDraw();});
   }
   let arrangeTop=0;
@@ -2405,7 +2455,7 @@ export function mountMusicLab<N extends LabNote>(host:HTMLElement,adapter:LabAda
     if(!perf)return;
     const t=(sx+anchor)/zoom;
     zoom=clamp(next,minZoom,MAX_ZOOM);
-    hspace.style.width=Math.ceil(perf.seconds*zoom)+"px";
+    hspace.style.width=Math.ceil(timeline()*zoom)+"px";
     sx=Math.max(0,t*zoom-anchor);
     hscroll.scrollLeft=sx;sx=hscroll.scrollLeft;
     showRange(zoomRange,sliderFromZoom(zoom));
@@ -2710,7 +2760,7 @@ export function mountMusicLab<N extends LabNote>(host:HTMLElement,adapter:LabAda
     const text=h("input",{class:"ml-mtext",type:"text",value:marker.text,placeholder:"Add a note…","aria-label":"Marker note",
       onchange:()=>{marker.text=text.value.trim();persist();syncControls();renderMarkers();}}) as HTMLInputElement;
     text.addEventListener("keydown",e=>{e.stopPropagation();if(e.key==="Enter")text.blur();if(e.key==="Escape")closeMarker();});
-    const where=h("div",{class:"ml-mwhere",text:`${clock(marker.at)} · bar ${barBeat(marker.at)}${marker.layer?` · ${labelOf(marker.layer)}`:""}`});
+    const where=h("div",{class:"ml-mwhere",text:`${songClock(marker.at)} · bar ${barBeat(marker.at)}${marker.layer?` · ${labelOf(marker.layer)}`:""}`});
     markerPop=h("div",{class:"ml-mpop",role:"dialog","aria-label":"Marker"},where,h("div",{class:"ml-seg"},...kinds),text,
       h("div",{class:"ml-mrow"},h("button",{class:"ml-btn ml-danger",text:"Delete marker",title:"Remove this marker (Delete)",onclick:()=>removeMarker(marker.id)}),
         h("button",{class:"ml-btn",text:"Done",onclick:closeMarker})));
@@ -2725,13 +2775,13 @@ export function mountMusicLab<N extends LabNote>(host:HTMLElement,adapter:LabAda
     for(const old of ruler.querySelectorAll(".ml-marker"))old.remove();
     for(const marker of state.markers){
       const button=h("button",{class:"ml-marker","data-kind":marker.kind,"data-at":marker.at,"data-id":marker.id,"data-sel":String(marker.id===markerSel),
-        "aria-label":`${markerLabel(marker.kind)} at ${clock(marker.at)}, bar ${barBeat(marker.at)}. Click to edit, right-click to delete.`,
+        "aria-label":`${markerLabel(marker.kind)} at ${songClock(marker.at)}, bar ${barBeat(marker.at)}. Click to edit, right-click to delete.`,
         onclick:(e:Event)=>{e.stopPropagation();player.seek(marker.at);paint();openMarker(marker,button as HTMLElement);}}) as HTMLElement;
       button.addEventListener("pointerdown",e=>e.stopPropagation());
       button.addEventListener("contextmenu",e=>{e.preventDefault();tip.hidden=true;removeMarker(marker.id);});
       // The lab's own tip, not the browser's: what it says, when, and how to change it.
       const tell=(e:MouseEvent)=>{
-        showTip(e,`${markerLabel(marker.kind)} · ${clock(marker.at)} · bar ${barBeat(marker.at)}`,marker.text||"Click to edit · right-click to delete");
+        showTip(e,`${markerLabel(marker.kind)} · ${songClock(marker.at)} · bar ${barBeat(marker.at)}`,marker.text||"Click to edit · right-click to delete");
         tip.style.top=e.clientY-stage.getBoundingClientRect().top+22+"px";
       };
       button.addEventListener("pointerenter",tell);button.addEventListener("pointermove",tell);
@@ -2810,7 +2860,7 @@ export function mountMusicLab<N extends LabNote>(host:HTMLElement,adapter:LabAda
     transposeOut.textContent=(t>0?"+":"")+t;
     modeOut.textContent=`${perf.scale?.mode??""}${t?` → ${noteName(tonic()+t,false)}`:""}`;
     scaleOut.textContent=perf.scale?scaleNames(tonic()+t,perf.scale.steps):"";
-    metreOut.textContent=`${perf.beats} beats · ${clock(perf.seconds)}`;
+    metreOut.textContent=`${perf.beats} beats · ${songClock(perf.seconds)}`;
     keyInfo.title=`Scale: ${scaleOut.textContent} · ${metreOut.textContent}`;
     titleEl.textContent=info.name;document.title=`${info.name} · Emeris Music Lab`;
     keySelect.value=String(state.key);
@@ -2820,7 +2870,7 @@ export function mountMusicLab<N extends LabNote>(host:HTMLElement,adapter:LabAda
     if(!perf)return;
     markList.replaceChildren(...[...state.markers].sort((a,b)=>a.at-b.at).map(marker=>h("li",{},
       h("span",{class:`k ${marker.kind}`,text:marker.kind==="like"?"👍":marker.kind==="dislike"?"👎":"•"}),
-      h("button",{onclick:()=>{player.seek(marker.at);paint();}},clock(marker.at)+" · bar "+barBeat(marker.at),
+      h("button",{onclick:()=>{player.seek(marker.at);paint();}},songClock(marker.at)+" · bar "+barBeat(marker.at),
         h("small",{text:[marker.layer,marker.text].filter(Boolean).join(" — ")})),
       h("button",{class:"x","aria-label":"Remove marker",text:"×",onclick:()=>{state.markers=state.markers.filter(m=>m.id!==marker.id);renderMarkers();syncControls();persist();}}))));
     if(!state.markers.length)markList.replaceChildren(h("li",{},h("span"),h("small",{text:"No markers yet. Tap 👍 or 👎 while it plays."}),h("span")));
@@ -2898,7 +2948,7 @@ export function mountMusicLab<N extends LabNote>(host:HTMLElement,adapter:LabAda
     if(preview)patternPlayer.setEdits(state.edits,false);
   }
   function performNow(){
-    try{perf=adapter.perform(info.id,state.seed,state.key,state.source);}
+    try{written=adapter.perform(info.id,state.seed,state.key,state.source);perf={...written};}
     catch(error){loading.hidden=false;loading.textContent="Could not perform this track: "+String((error as Error)?.message??error);return;}
     alignToBar(state,perf.bar);
     refreshSources();
@@ -2914,6 +2964,7 @@ export function mountMusicLab<N extends LabNote>(host:HTMLElement,adapter:LabAda
     }
     nameDefaults();
     state.patterned=true;
+    syncLength(false);
     player.load(perf);
     if(noteEditCount(state.edits))pushNotes();
     player.setEdits(state.edits,false);
@@ -2924,7 +2975,7 @@ export function mountMusicLab<N extends LabNote>(host:HTMLElement,adapter:LabAda
     rowH=14;showRange(heightRange,rowH);
     buildRows();buildRoll();syncView();
     sx=0;hscroll.scrollLeft=0;
-    zoom=minZoom;hspace.style.width=Math.ceil(perf.seconds*zoom)+"px";
+    zoom=minZoom;hspace.style.width=Math.ceil(timeline()*zoom)+"px";
     scheduleDraw();
     return true;
   }
@@ -2940,12 +2991,16 @@ export function mountMusicLab<N extends LabNote>(host:HTMLElement,adapter:LabAda
 
   // ---------- animation ----------
   let lastNow="";
+  let meterSamples=new Uint8Array(0);
   function paint(){
-    playButton.replaceChildren(icon(player.playing?PAUSE:PLAY));
-    playButton.setAttribute("aria-label",player.playing?"Pause":"Play");
+    const label=player.playing?"Pause":"Play";
+    if(!playButton.firstChild||playButton.getAttribute("aria-label")!==label){
+      playButton.replaceChildren(icon(player.playing?PAUSE:PLAY));
+      playButton.setAttribute("aria-label",label);
+    }
     if(!perf)return;
     const pos=player.position(),section=perf.sections.find(s=>pos>=s.from&&pos<s.until);
-    const now=`${clock(pos)} / ${clock(perf.seconds)}|bar ${barBeat(pos)}${section?` · ${section.name}`:""}`;
+    const now=`${songClock(pos)} / ${songClock(perf.seconds)}|bar ${barBeat(pos)}${section?` · ${section.name}`:""}`;
     if(now!==lastNow){
       lastNow=now;const [a,b]=now.split("|");
       clockEl.replaceChildren(a!,h("small",{text:b}));
@@ -2959,7 +3014,8 @@ export function mountMusicLab<N extends LabNote>(host:HTMLElement,adapter:LabAda
     dockMark?.();
     if(view==="arrange")for(const row of rows.values()){
       const starts=row.layer.starts,i=lowerBound(starts,pos+1e-6)-1;
-      row.led.dataset.hit=String(i>=0&&player.playing&&pos-starts[i]!<.14&&audibleRow(edited(),row.layer.name));
+      const hit=String(i>=0&&player.playing&&pos-starts[i]!<.14&&audibleRow(edited(),row.layer.name));
+      if(row.led.dataset.hit!==hit)row.led.dataset.hit=hit;
       if(!row.el.hidden){
         const active=activeIndex(row.layer,pos);
         if(active!==row.active){row.active=active;drawLane(row);}
@@ -2969,16 +3025,11 @@ export function mountMusicLab<N extends LabNote>(host:HTMLElement,adapter:LabAda
     const analyser=player.level;
     const bar=meter.firstElementChild as HTMLElement;
     if(analyser&&player.playing){
-      const data=new Uint8Array(analyser.fftSize);analyser.getByteTimeDomainData(data);
-      let peak=0;for(const v of data)peak=Math.max(peak,Math.abs(v-128)/128);
+      if(meterSamples.length!==analyser.fftSize)meterSamples=new Uint8Array(analyser.fftSize);
+      analyser.getByteTimeDomainData(meterSamples);
+      let peak=0;for(const v of meterSamples)peak=Math.max(peak,Math.abs(v-128)/128);
       bar.style.width=Math.min(100,Math.sqrt(peak)*100)+"%";
     }else bar.style.width="0";
-  }
-  function loopFrame(){
-    if(disposed)return;
-    if(player.playing)paint();
-    else if(patternPlayer.playing)dockTick?.();
-    frame=requestAnimationFrame(loopFrame);
   }
 
   // ---------- keys ----------
@@ -2999,9 +3050,11 @@ export function mountMusicLab<N extends LabNote>(host:HTMLElement,adapter:LabAda
       if(!selClip||view!=="arrange")return;
       const row=patternOf(selClip.layer),source=row?.clips.find(c=>c.id===selClip!.id);
       if(!row||!source)return;
-      const copy=nextBlock(row,source,perf.seconds,newId());
+      const copy=nextBlock(row,source,Infinity,newId());
       if(!copy){const hint=patBar.querySelector(".ml-pal-hint");if(hint)hint.textContent="No room after this block";return;}
-      remember();row.clips.push(copy);selClip.id=copy.id;noteChanged([selClip.layer],true);return;
+      remember();row.clips.push(copy);selClip.id=copy.id;noteChanged([selClip.layer],true);
+      if((copy.at+copy.length)*zoom>sx+clipW)hscroll.scrollLeft=(copy.at+copy.length)*zoom-clipW*.9;
+      return;
     }
     if((event.ctrlKey||event.metaKey)&&(key==="z"||key==="y")){
       event.preventDefault();
@@ -3062,12 +3115,16 @@ export function mountMusicLab<N extends LabNote>(host:HTMLElement,adapter:LabAda
   const resize=new ResizeObserver(()=>{measure();scheduleDraw();});
   resize.observe(rulerClip);resize.observe(rowsV);
 
+  const frames=playbackFrames(root,()=>player.playing||patternPlayer.playing,()=>{
+    if(!player.playing&&patternPlayer.playing)dockTick?.();
+    else paint();
+  });
   readPalette();
   syncView();
   renderTracks();
   void store.unsaved().then(found=>{unsaved=found;renderTracks();});
   const first=decodeURIComponent(location.hash.slice(1));
-  void openTrack(adapter.tracks.some(t=>t.id===first)?first:adapter.tracks[0]!.id).then(()=>{paint();loopFrame();});
+  void openTrack(adapter.tracks.some(t=>t.id===first)?first:adapter.tracks[0]!.id).then(frames.refresh);
   options.onReady?.({
     pause:()=>{pausePattern();if(setIndex>=0)stopSet();else player.pause();},
     async open(track){
@@ -3081,5 +3138,5 @@ export function mountMusicLab<N extends LabNote>(host:HTMLElement,adapter:LabAda
     }
   });
 
-  return ()=>{disposed=true;cancelAnimationFrame(frame);resize.disconnect();window.removeEventListener("keydown",keydown);window.removeEventListener("keydown",saveKey,true);document.removeEventListener("pointerdown",closeSets);document.removeEventListener("keydown",closeSets);patternPlayer.dispose();player.dispose();root.remove();};
+  return ()=>{disposed=true;frames.dispose();resize.disconnect();window.removeEventListener("keydown",keydown);window.removeEventListener("keydown",saveKey,true);document.removeEventListener("pointerdown",closeSets);document.removeEventListener("keydown",closeSets);patternPlayer.dispose();player.dispose();root.remove();};
 }

@@ -13,6 +13,9 @@ import { nextBlock, nextNote, saveShortcut } from "../src/lab/music/shortcuts.ts
 import { arrangeRows, cleanState, neutralLayer } from "../src/lab/music/model.ts";
 import { presetsFor, presetInfo, presetNotes } from "../src/lab/music/presets.ts";
 import { bakeTrack } from "../src/lab/music/bake.ts";
+import { songSpan,changeSongBars } from "../src/lab/music/song-length.ts";
+import { LabPlayer } from "../src/lab/music/player.ts";
+import { playbackFrames } from "../src/lab/visibility.ts";
 import { LabStore } from "../src/lab/music/store.ts";
 import { detachPlacement } from "../src/lab/music/pattern-length.ts";
 import { pitchGuide,sharedTones } from "../src/lab/music/theory.ts";
@@ -24,6 +27,8 @@ import { bindRuler } from "../src/lab/music/roll-ruler.ts";
 import { drawPatternRoll } from "../src/lab/music/roll-render.ts";
 import { createWorld,serialize,deserialize } from "../src/sim/world.ts";
 import { start,localHub } from "./hub-api.mjs";
+import { observatory } from "./observatory.mjs";
+import { activityPath, calendar, fileDates } from "./observatory-activity.mjs";
 import { scan } from "./recovery.mjs";
 import { EventEmitter } from "node:events";
 
@@ -83,6 +88,95 @@ function client(dir){
   };
   return new LabStore("test",()=>{},{tracks:[{id:"a"},{id:"b"}]});
 }
+
+test("Observatory keeps local file dates across changes, deduplicates observations and excludes private records",async()=>{
+  const folder=await mkdtemp(join(tmpdir(),"emeris-file-dates-"));
+  const today="2026-12-14";
+  const retain=fileDates(folder,"emeris");
+  await retain([["src/a.ts","2026-12-11"]],today);
+  const files=await fileDates(folder,"emeris")([["src/a.ts",today],["src/a.ts","2026-12-11"]],today);
+  assert.equal(files.length,2);
+  const observations={
+    "2026-12-11":{"src/a.ts":false,"src/b.ts":true,"research/private.md":false},
+    "2026-12-12":{"../private.md":false,".env":false,"app/build/index.html":false},
+    "2026-12-15":{"src/c.ts":false}
+  };
+  const versions=[{kind:"release",date:"2026-12-13"},{kind:"now",date:today}];
+  const days=calendar({id:"emeris",today,files,observations,versions,history:[
+    {date:"2026-12-07",body:"Launch"}, {date:"",body:"Undated"}, {date:"2026-02-31",body:"Invalid"}
+  ]});
+  assert.deepEqual(days.map(x=>x.d),["2026-12-07","2026-12-11","2026-12-13",today]);
+  assert.deepEqual(days[1].seen,["src/a.ts"]);
+  assert.deepEqual(days[1].estimated,["src/b.ts"]);
+  assert.deepEqual(days[2].commits,[0]);
+  assert.deepEqual(days[3].commits,[]);
+  assert.deepEqual(days[3].estimated,["src/a.ts"]);
+  assert.equal(activityPath("asterion","lab-data/asterion/salt-road-v2.json"),true);
+  assert.equal(activityPath("asterion","lab-data/asterion/.pending-restore.json"),false);
+  assert.equal(activityPath("waymark","tools/devlog/devlog.html"),false);
+});
+
+test("Observatory reads only selected records and separates undated work from milestones",async()=>{
+  const root=await mkdtemp(join(tmpdir(),"emeris-observatory-"));
+  const engine=join(root,"emeris"),game=join(root,"games","waymark");
+  await mkdir(engine);await mkdir(join(game,"tools","devlog"),{recursive:true});
+  const serve=observatory(engine);
+  async function read(url="/",method="GET",site="same-origin",etag){
+    const response={headers:{},setHeader(name,value){this.headers[name]=value;},
+      writeHead(status){this.status=status;},end(data){this.body=String(data);}};
+    await serve({method,url,headers:{"sec-fetch-site":site,"if-none-match":etag}},response);
+    return response;
+  }
+  await writeFile(join(engine,"HISTORY.md"),"- New work\n- **2026-05-02:** Detail\n| **0.1.0 — 2026-04-01** | First |");
+  await writeFile(join(engine,"PLAN.md"),"## Next work\n\n### First\nFocus\n### Other work\nLater");
+  await writeFile(join(game,"CHANGELOG.md"),"## Pace\n### 2026-04-09\n- Walk\n## Shipped\n- **0.2** (2026-04-05) — Start");
+  await writeFile(join(game,"tools","devlog","devlog.html"),"snapshot");
+  const [emeris,waymark,asterion]=JSON.parse((await read()).body);
+  assert.deepEqual(emeris.history.map(item=>item.date),["","2026-05-02","2026-04-01"]);
+  assert.equal(emeris.focus,"### First\nFocus");
+  assert.deepEqual(waymark.history.map(item=>item.label),["Day log","v0.2"]);
+  assert.equal(waymark.history[0].body,"- Walk");
+  assert.equal(asterion.history.length,0);
+  assert.ok(asterion.missing.includes("docs/roadmap.md"));
+  const frame=await read("/waymark");
+  assert.equal(frame.body,"snapshot");
+  assert.match(frame.headers["Content-Security-Policy"],/sandbox allow-scripts;/);
+  assert.equal((await read("/../PLAN.md")).status,404);
+  assert.equal((await read("/","POST")).status,405);
+  assert.equal((await read("/","GET","cross-site")).status,403);
+  assert.equal((await read("/log/unknown")).status,404);
+
+  // The current atlas and dated notes work even without a Git checkout.
+  await mkdir(join(engine,"src"));
+  await writeFile(join(engine,"src","one.ts"),'import { two } from "./two";\nexport function one(){return two()}');
+  await writeFile(join(engine,"src","two.ts"),"export function two(){return 2}");
+  const indexed=await read("/log/emeris");
+  const log=JSON.parse(indexed.body);
+  assert.equal(log.versions.at(-1).files,2);
+  assert.deepEqual(log.days.filter(d=>d.e.length).map(d=>d.d),["2026-04-01","2026-05-02"]);
+  assert.deepEqual(log.recent,["New work"]);
+  assert.deepEqual(log.outlines["src/one.ts"].links["src/two.ts"],["import",1]);
+  assert.deepEqual(log.outlines["src/one.ts"].methods,[["one",2,1]]);
+  assert.equal((await read("/log/emeris","GET","same-origin",indexed.headers.ETag)).status,304);
+  await writeFile(join(engine,"src","one.css"),"body{}");
+  const changed=await read("/log/emeris","GET","same-origin",indexed.headers.ETag);
+  assert.equal(changed.status,200);
+  assert.ok(JSON.parse(changed.body).days.some(d=>d.estimated.includes("src/one.css")));
+  assert.equal(JSON.parse(changed.body).versions.at(-1).files,2);
+  await writeFile(join(engine,"src","two.ts"),"export function changed(){return 3}");
+  assert.match((await read("/log/emeris","GET","same-origin",indexed.headers.ETag)).body,/changed/);
+
+  await mkdir(join(game,"docs"));
+  await mkdir(join(game,"core"));
+  await writeFile(join(game,"docs","releases.md"),"## Daily log\n### 2026-04-02\n- Began");
+  await writeFile(join(game,"project.godot"),'[autoload]\nPlayer="*res://core/player.gd"');
+  await writeFile(join(game,"core","player.gd"),"signal moved");
+  await writeFile(join(game,"core","scene.gd"),"func walk():\n    Player.move()");
+  const gd=JSON.parse((await read("/log/waymark")).body);
+  assert.deepEqual(gd.days.filter(d=>d.e.length).map(day=>day.d),["2026-04-02","2026-04-05","2026-04-09"]);
+  assert.equal(gd.outlines["core/scene.gd"].links["core/player.gd"][1],2);
+  assert.equal(gd.outlines["core/player.gd"].signals[0][0],"moved");
+});
 
 test("hub accepts local reads and same-origin commands only",()=>{
   const host="127.0.0.1:5170";
@@ -177,6 +271,24 @@ test("named sets stay separate from reversible archives and legacy recovery file
   assert.deepEqual(await disk(dir,"set-1"),legacy);
 });
 
+test("Listen reads saved tracks only, leaving drafts and missing tracks alone",async()=>{
+  const dir=await temp(),store=client(dir);
+  const mix={kind:"set",name:"Night",tracks:{a:track("a",4)}};
+  await save(dir,"set-1",mix);
+  await save(dir,"set-2",{...mix,group:"archive"});
+  await save(dir,"recovery-1",{...mix,group:"recovery"});
+  await save(dir,"a",track("a"));await save(dir,"b",track("b"));
+  await store.load("a");store.draft(track("a",2));
+  const choices=await store.listeningSets();
+  assert.deepEqual(choices.map(s=>s.id),["set-1"]);
+  const snapshot=await store.readSet(choices[0]);
+  assert.equal(snapshot.a.key,4);
+  assert.equal(snapshot.b,undefined);
+  assert.equal((await store.load("a")).data.key,2);
+  await store.archiveSet(choices[0],true);
+  assert.deepEqual(await store.listeningSets(),[]);
+});
+
 test("matching browser and restore recovery points are reused",async()=>{
   const dir=await temp(),store=client(dir),beforeSet="set-20261212130000";
   await save(dir,beforeSet,{kind:"set",name:"Before arrangement · 12 Dec",tracks:{a:track("a",2)}});
@@ -235,6 +347,109 @@ class Surface extends EventTarget {
   }
 }
 const rollOptions={voices:[],kit:false,pitched:true,len:4,beat:.5,unit:.125,peak:1,dockWidth:840,room:420};
+
+test("clips extend the song and the final section, with optional empty bars and tempo applied once",()=>{
+  const perf={seconds:9.2,bar:2,beats:4,notes:[],sections:[{name:"Ending",from:6,until:9.2}]};
+  const block={id:"one",pattern:"a",at:8,length:4};
+  const row={patterns:[{id:"a",name:"Bass",length:4,notes:[]}],clips:[block]};
+  const state=cleanState({version:1,edits:{tempo:1.5,patterns:{bass:row},layers:{}}},"a","s",62);
+  const edits=state.edits,span=()=>songSpan(perf,edits);
+  assert.equal(span().bars,6);
+  assert.equal(bakeTrack({},perf,state).seconds,8);
+  assert.equal(bakeTrack({},perf,state).sections[0].until,8);
+  assert.equal(perf.sections[0].until,9.2);
+  edits.songBars=changeSongBars(span(),perf.bar,4);
+  assert.equal(span().seconds,20);
+  assert.equal(cleanState(JSON.parse(JSON.stringify(state)),"a","s",62).edits.songBars,10);
+  edits.songBars=changeSongBars(span(),perf.bar,-4);
+  assert.equal(span().seconds,12);
+  const clips=edits.patterns.bass.clips;
+  clips.push(nextBlock(edits.patterns.bass,clips[0],Infinity,"two"));
+  assert.equal(span().seconds,16);
+  edits.songBars=changeSongBars(span(),perf.bar,-4);
+  assert.equal(span().seconds,16);
+  clips.length=0;
+  assert.equal(span().seconds,9.2);
+});
+
+test("hidden music views sleep while audio advances, then repaint once at the audible beat",t=>{
+  const doc=new EventTarget(),pending=new Map(),draws=[];
+  let resize,shown=true,id=0;
+  const root={getClientRects:()=>shown?[{}]:[]};
+  const globals={
+    document:doc,
+    ResizeObserver:class{
+      constructor(fn){resize=fn;}
+      observe(node){assert.equal(node,root);}
+      disconnect(){resize=undefined;}
+    },
+    requestAnimationFrame:fn=>{pending.set(++id,fn);return id;},
+    cancelAnimationFrame:key=>pending.delete(key)
+  };
+  for(const [key,value] of Object.entries(globals)){
+    const original=Object.getOwnPropertyDescriptor(globalThis,key);
+    t.after(()=>{if(original)Object.defineProperty(globalThis,key,original);else delete globalThis[key];});
+    Object.defineProperty(globalThis,key,{value,configurable:true});
+  }
+  const player=new LabPlayer({},()=>frames.refresh());
+  const frames=playbackFrames(root,()=>player.playing,()=>draws.push(player.position()));
+  player.load({seconds:60,bar:2,beats:4,notes:[],sections:[]});
+  assert.equal(pending.size,0);
+  player.context={currentTime:10};
+  player.running=true;
+  player.begin(0,10,false);
+  frames.refresh();frames.refresh();
+  assert.equal(pending.size,1);
+  const [[key,draw]]=pending;
+  pending.delete(key);player.context.currentTime=11;draw();
+  assert.equal(draws.at(-1),1);
+  assert.equal(pending.size,1);
+  shown=false;resize();
+  assert.equal(pending.size,0);
+  const before=draws.length;
+  player.context.currentTime=24;
+  frames.refresh();
+  doc.hidden=true;doc.dispatchEvent(new Event("visibilitychange"));
+  shown=true;resize();
+  assert.equal(draws.length,before);
+  doc.hidden=false;doc.dispatchEvent(new Event("visibilitychange"));resize();
+  assert.equal(draws.length,before+1);
+  assert.equal(draws.at(-1),14);
+  assert.equal(pending.size,1);
+  doc.hidden=true;doc.dispatchEvent(new Event("visibilitychange"));
+  assert.equal(pending.size,0);
+  player.context.currentTime=73;
+  player.tick();
+  assert.equal(player.playing,false);
+  doc.hidden=false;doc.dispatchEvent(new Event("visibilitychange"));
+  assert.equal(draws.at(-1),0);
+  assert.equal(pending.size,0);
+  player.starting=true;frames.refresh();
+  assert.equal(pending.size,1);
+  frames.dispose();frames.refresh();
+  assert.equal(pending.size,0);
+  assert.equal(resize,undefined);
+});
+
+test("an in-place BPM change keeps the transport on the same beat",()=>{
+  const player=new LabPlayer({},()=>{});
+  const {edits}=cleanState({version:1,edits:{layers:{}}},"a","s",62);
+  player.load({seconds:100,bar:2,beats:4,notes:[],sections:[]});
+  player.setEdits(edits,false);
+  player.context={currentTime:20};
+  player.running=true;
+  player.begin(10,10,false);
+  assert.equal(player.position(),20);
+  edits.tempo=1.5;
+  player.setEdits(edits,false);
+  assert.equal(player.position(),20);
+  player.context.currentTime+=2;
+  assert.equal(player.position(),23);
+  edits.tempo=.5;
+  player.setEdits(edits,false);
+  player.context.currentTime+=2;
+  assert.equal(player.position(),24);
+});
 
 test("slider presses inside the thumb take effect immediately and settle once",t=>{
   for(const [width,knob,min,max] of [[96,12,50,160],[180,9,0,200],[54,10,0,200],[250,0,0,60]]){

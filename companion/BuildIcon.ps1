@@ -1,16 +1,20 @@
-# Compile the existing Emeris mark into a multi-resolution monochrome Windows icon.
-param([string]$OutputFile)
+# Rebuild the two Windows assets when the original Emeris artwork changes.
+param([string[]]$OutputFile = @("$PSScriptRoot/emeris.ico","$PSScriptRoot/../hub/public/emeris.ico"))
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
-$icon = [Drawing.Icon]::new((Join-Path $PSScriptRoot 'emeris.ico'),256,256)
-$bitmap = $icon.ToBitmap()
-$mark = [Drawing.Bitmap]::new($bitmap.Width,$bitmap.Height)
-for ($y=0;$y -lt $bitmap.Height;$y++){
-    for ($x=0;$x -lt $bitmap.Width;$x++){
-        $p=$bitmap.GetPixel($x,$y)
-        $strength=[Math]::Max([int]$p.G,[int]$p.B)
-        $alpha=[Math]::Min(255,[Math]::Max(0,[int](($strength-28)*3.8)))
-        $mark.SetPixel($x,$y,[Drawing.Color]::FromArgb($alpha,255,255,255))
+$source = [Drawing.Bitmap]::new((Join-Path $PSScriptRoot '../logo/Emeris.png'))
+# Centre on the artwork, retaining the full tips. Feather out the near-black
+# background in the gaps as well as outside the rim.
+$mark = $source.Clone([Drawing.Rectangle]::new(166,131,922,922),[Drawing.Imaging.PixelFormat]::Format32bppArgb)
+$source.Dispose()
+for ($y=0;$y -lt $mark.Height;$y++){
+    for ($x=0;$x -lt $mark.Width;$x++){
+        $p=$mark.GetPixel($x,$y)
+        $level=[Math]::Max([int]$p.G,[int]$p.B)
+        if ($level -lt 40) {
+            $alpha=[Math]::Max(0,($level-23)*15)
+            $mark.SetPixel($x,$y,[Drawing.Color]::FromArgb($alpha,$p))
+        }
     }
 }
 $sizes=16,20,24,32,40,48,64,96,128,256
@@ -21,16 +25,15 @@ foreach ($size in $sizes) {
     $g.InterpolationMode='HighQualityBicubic'
     $g.PixelOffsetMode='HighQuality'
     $g.SmoothingMode='AntiAlias'
-    # A dark disc keeps the white strokes legible against a light title bar.
-    $g.FillEllipse([Drawing.Brushes]::Black,0,0,$size,$size)
     $g.DrawImage($mark,0,0,$size,$size)
     $stream=[IO.MemoryStream]::new()
     $frame.Save($stream,[Drawing.Imaging.ImageFormat]::Png)
     $data.Add($stream.ToArray())
     $stream.Dispose();$g.Dispose();$frame.Dispose()
 }
-$mark.Dispose();$bitmap.Dispose();$icon.Dispose()
-$writer=[IO.BinaryWriter]::new([IO.File]::Create($OutputFile))
+$mark.Dispose()
+$pack=[IO.MemoryStream]::new()
+$writer=[IO.BinaryWriter]::new($pack)
 try {
     $writer.Write([uint16]0);$writer.Write([uint16]1);$writer.Write([uint16]$sizes.Count)
     $offset=6+16*$sizes.Count
@@ -42,4 +45,5 @@ try {
         $offset+=$data[$i].Length
     }
     foreach($bytes in $data){$writer.Write([byte[]]$bytes)}
+    foreach($file in $OutputFile){[IO.File]::WriteAllBytes($file,$pack.ToArray())}
 } finally {$writer.Dispose()}

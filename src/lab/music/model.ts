@@ -88,7 +88,7 @@ export function patternFamily(family:string,name:string,edits:TrackEdits){
 export function strike<N extends LabNote>(originals:N[],pitch:number){
   return originals.find(n=>n.pitch===pitch)??originals[0]!;
 }
-export type TrackEdits={drumLanes?:DrumLane[];tempo:number;master:number;/** Semitones added to every pitched layer. */transpose:number;layers:Record<string,LayerEdit>;
+export type TrackEdits={songBars?:number;drumLanes?:DrumLane[];tempo:number;master:number;/** Semitones added to every pitched layer. */transpose:number;layers:Record<string,LayerEdit>;
   /** Hand-edited notes, by a key made from layer, time and pitch of the performed note (valid for one seed and key). */
   notes:Record<string,NoteEdit>;added:AddedNote[];patterns:Record<string,LayerPattern>};
 export type Marker={id:string;at:number;kind:"like"|"dislike"|"note";layer?:string;text:string};
@@ -159,13 +159,15 @@ export function cleanState(raw:unknown,track:string,seed:string,key:number):Trac
     patterns[layer]={patterns:defs,clips};
   }
   const tempo=Number(data.edits?.tempo),master=Number(data.edits?.master),transpose=Number(data.edits?.transpose);
+  const songBars=data.edits?.songBars;
   const markers=(Array.isArray(data.markers)?data.markers:[]).filter(marker=>
     marker&&Number.isFinite(marker.at)&&["like","dislike","note"].includes(marker.kind)).map(marker=>({
     id:String(marker.id??Math.random().toString(36).slice(2)),at:marker.at,kind:marker.kind,
     ...(marker.layer?{layer:String(marker.layer)}:{}),text:String(marker.text??"").slice(0,400)}));
   return {version:1,track,...(typeof data.source==="string"?{source:data.source}:{}),...(finite(data.bar)&&data.bar!>0?{bar:data.bar}:{}),...(data.patterned?{patterned:true}:{}),...(data.drumsFree?{drumsFree:true}:{}),seed:typeof data.seed==="string"&&data.seed?data.seed:seed,
     key:Number.isFinite(data.key)?data.key!:key,
-    edits:{tempo:Number.isFinite(tempo)?Math.max(.5,Math.min(1.6,tempo)):1,
+    edits:{...(songBars&&Number.isSafeInteger(songBars)&&songBars>0?{songBars}:{}),
+      tempo:Number.isFinite(tempo)?Math.max(.5,Math.min(1.6,tempo)):1,
       master:Number.isFinite(master)?Math.max(0,Math.min(1.5,master)):1,
       transpose:Number.isFinite(transpose)?Math.max(-12,Math.min(12,Math.round(transpose))):0,layers,notes,added,patterns,drumLanes:patterns.kit?cleanLanes(data.edits?.drumLanes):undefined},markers};
 }
@@ -218,6 +220,7 @@ export const decibels=(gain:number)=>gain<=.001?"−∞ dB":(gain>=1?"+":"−")+
 export function describeState(state:TrackState,info:{bpm:number;bar:number;sections:readonly LabSection[];noteLines?:readonly string[]}):string[]{
   const lines:string[]=[];
   const {edits}=state;
+  if(edits.songBars)lines.push(`Song length at least ${edits.songBars} bars`);
   if(edits.tempo!==1)lines.push(`Tempo ${Math.round(edits.tempo*100)}% (${info.bpm} → ${Math.round(info.bpm*edits.tempo)} bpm)`);
   if(edits.transpose)lines.push(`Transposed ${edits.transpose>0?"+":""}${edits.transpose} semitones`);
   if(edits.master!==1)lines.push(`Master volume ${decibels(edits.master)}`);
@@ -236,7 +239,7 @@ export function describeState(state:TrackState,info:{bpm:number;bar:number;secti
     const bar=Math.floor(marker.at/info.bar)+1;
     const section=info.sections.find(s=>marker.at>=s.from&&marker.at<s.until)?.name;
     const kind=marker.kind==="like"?"LIKE":marker.kind==="dislike"?"DISLIKE":"NOTE";
-    lines.push(`${kind} at ${clock(marker.at)} (bar ${bar}${section?`, ${section}`:""})${marker.layer?` on ${marker.layer}`:""}${marker.text?`: ${marker.text}`:""}`);
+    lines.push(`${kind} at ${clock(marker.at/edits.tempo)} (bar ${bar}${section?`, ${section}`:""})${marker.layer?` on ${marker.layer}`:""}${marker.text?`: ${marker.text}`:""}`);
   }
   return lines;
 }

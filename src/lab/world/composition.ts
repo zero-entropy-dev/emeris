@@ -26,7 +26,7 @@ function noise(x:number,y:number,s:number){
   const row=(r:number)=>mix(lattice(i,r,s),lattice(i+1,r,s),u);
   return mix(row(j),row(j+1),v);
 }
-export function fieldAt(r:Recipe,x:number,y:number){
+export function fieldAt(r:Pick<Recipe,"seed"|"scale">,x:number,y:number){
   const u=x/r.scale,v=y/r.scale;
   return .62*noise(u,v,r.seed+1)+.27*noise(u*2.1,v*2.1,r.seed+2)+.11*noise(u*4.3,v*4.3,r.seed+3);
 }

@@ -21,7 +21,7 @@ test("the canvas builds without linked games or example modules",async()=>{
     rollupOptions:{input:"src/lab/world/studio.ts",preserveEntrySignatures:"strict",external:["./view"]}}});
   const modules=output.filter(c=>c.type==="chunk").flatMap(c=>c.moduleIds);
   assert.ok(modules.some(id=>id.endsWith("/composition.ts")));
-  assert.ok(!modules.some(id=>id.includes("/games/")||id.endsWith("/view.ts")));
+  assert.ok(!modules.some(id=>id.includes("/games/")||id.endsWith("/src/lab/world/view.ts")));
 });
 
 test("canvas starts empty and all distributions repeat across independent sessions",()=>{

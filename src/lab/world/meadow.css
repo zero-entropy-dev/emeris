@@ -1,0 +1,38 @@
+.meadow:not([hidden]){
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100%;min-height:340px;
+  background:#101b1b;color:#dfeae1;font:13px var(--em-font);--focus:#ffe0a0
+}
+.mw-strip{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.meadow>.mw-strip{padding:6px 14px;background:#121b1e;border-bottom:1px solid #31413c}
+.mw-strip strong{font:19px Georgia,serif;letter-spacing:.02em;margin-right:7px}
+.mw-strip button[data-example]{margin-right:auto;color:#b6d998}
+.mw-strip :is(select,button){
+  font:inherit;padding:6px 10px;border:1px solid transparent;border-radius:7px;
+  color:#c5d5d0;cursor:pointer;background:transparent
+}
+.mw-strip select{background:#21312f;text-transform:capitalize}
+.mw-strip button[data-random]{background:#243b35;border-color:#45685b;color:#c5e8cb}
+.mw-strip button:hover:enabled{background:#243733;color:#fff}
+.mw-strip button:disabled{cursor:default;opacity:.45}
+.mw-field{min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(ellipse,#243a31,#101b1b)}
+.mw-field canvas{flex:none;touch-action:none;outline-offset:-3px}
+.mw-tray{padding:9px 6px 7px;text-align:center;background:#121b1e;border-top:1px solid #31413c}
+.mw-tray .mw-strip{justify-content:center}
+.mw-tray .mw-strip button{display:inline-flex;align-items:center;gap:6px;text-transform:capitalize;min-height:36px}
+.mw-tray i{font:18px/1 Georgia,serif;color:#b6d998}
+.mw-tray [data-tool=flower] i{color:#eda8c0}
+.mw-tray [data-tool=creature] i{color:#edbc73}
+.mw-tray button[aria-pressed=true]{background:#2b4541;color:#fff;border-color:#6c9c8e}
+.mw-tray [data-pause],.mw-tray [data-undo]{border-color:#3a4e4b;min-width:74px;justify-content:center}
+.mw-tray [data-pause]{margin-left:10px}
+.mw-caption{display:flex;justify-content:center;align-items:center;gap:12px;margin-top:5px;min-height:24px}
+.mw-caption button{border:0;background:transparent;color:#edcd93;white-space:nowrap;padding:3px 5px}
+.mw-caption button:hover{color:#fff1cd;text-decoration:underline}
+.mw-caption output{font-size:13px;color:#c2d3cb;overflow-wrap:anywhere}
+.mw-tray small{color:#edbc73;font-size:12px}
+@media(max-width:800px){
+  .mw-strip{gap:2px}
+  .mw-strip button{padding-inline:6px}
+  .mw-tray [data-pause]{margin-left:0}
+  .mw-tray i{display:none}
+}

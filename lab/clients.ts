@@ -5,6 +5,8 @@
  */
 import type { LabAdapter, LabNote } from "../src/lab/music";
 
+export const saltRoad = { client: "asterion", track: "salt-road-v2" };
+
 export type LabClient={
   id:string;
   name:string;

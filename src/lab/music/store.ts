@@ -241,6 +241,10 @@ export class LabStore{
     return out.sort((a,b)=>b.created.localeCompare(a.created));
   }
 
+  async listeningSets(){
+    return (await this.sets()).filter(s=>s.group==="saved");
+  }
+
   /** Resolve old catalogue IDs without restoring the snapshot or touching drafts. */
   async readSet(ref:ResourceRef|string){
     const data=await this.checkedSet(ref);

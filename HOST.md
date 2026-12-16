@@ -6,7 +6,9 @@
 
 The launcher uses `shell/out/EmerisShell.exe`, with a browser-window fallback. It checks project identity before reusing a server and leaves unrelated processes alone.
 
-A game opts into borderless fullscreen with `fullscreen: true` in `runDev` and `--fullscreen` on export. The window then covers the monitor, taskbar included. F11 or Alt+Enter switches to the framed window and back, and a page's own fullscreen request uses the same window.
+Only games sample CPU and memory. Hidden Observatory logs stop polling. Music views animate during visible playback and resynchronise to audio on return.
+
+Use `fullscreen: true` in `runDev` and `--fullscreen` on export for borderless fullscreen over the taskbar. F11, Alt+Enter and page requests use the same window.
 
 An optional `launch-cover.jpg` beside the development icon and packaged index shows loading progress. Play waits for the local server. Standalone URL launches retry during startup.
 
@@ -14,7 +16,7 @@ Window/startup exceptions are retained in `%LOCALAPPDATA%/Emeris/shell/shell.log
 
 ## Local playtest editions
 
-[Playtest Builds.cmd](Playtest%20Builds.cmd) lists the editions saved on this machine. Enter opens the selected edition in the native game window. The captured build runs from disk, independently of edits and local development servers. Each edition gets its own player profile. This workflow uses Node, the existing development shell and an installed WebView2 runtime.
+[Playtest Builds.cmd](Playtest%20Builds.cmd) lists local editions. Enter opens the selected build in its own player profile. Editions run from disk independently of edits and servers, using Node, the development shell and WebView2.
 
 | Command from Emeris | Result |
 |---|---|

@@ -8,6 +8,21 @@ import { Camera } from "../src/lab/world/camera.ts";
 import { generateRegion } from "../../games/asterion/src/sim/region/generate.ts";
 import { surveyCoast,detailedChartSize } from "../../games/asterion/src/exploration/chart-plate.ts";
 
+import { clients, saltRoad } from "../lab/clients.ts";
+import { defaultSeed } from "../src/lab/music/model.ts";
+import { analyse } from "../src/lab/music/visualiser/score.ts";
+
+test("the Salt Road visualiser preserves every sounding layer of the linked score",async()=>{
+  const adapter=await clients.find(c=>c.id===saltRoad.client).load();
+  const song=adapter.tracks.find(t=>t.id===saltRoad.track);
+  const music=adapter.perform(song.id,defaultSeed(song.id),song.keys[0]);
+  const parts=analyse(adapter,music);
+  assert.deepEqual(parts.map(p=>p.title),["Melody","Pads & air","Bass","Drums"]);
+  const visible=parts.flatMap(p=>p.voices.flatMap(v=>v.events));
+  const heard=music.notes.filter(n=>n.volume>0&&n.duration>0&&n.time<music.seconds);
+  assert.deepEqual(new Set(visible),new Set(heard));
+});
+
 test("World Lab worker matches the game, varies a fixed seed and returns to it",async()=>{
   const {output}=await build({configFile:"vite.hub.config.ts",build:{write:false,
     rollupOptions:{input:"src/lab/world/view.ts",preserveEntrySignatures:"strict"}},logLevel:"error"});

@@ -1,5 +1,9 @@
 import "./studio.css";
 import { mountBrief } from "./brief";
+import { mountMeadow } from "./meadow-view";
+import { worldHome } from "./world-home";
+import { mountLobby } from "./creation/lobby";
+import { mountWorkbench } from "./creation/workbench";
 import { initialCount, type Brief } from "./draft";
 import { blank,clamp,height,History,width,type Point,type Recipe } from "./composition";
 import { Surface } from "./surface";
@@ -59,13 +63,23 @@ const markup=`
 </div>
 <div class="ws-status"><output></output><span class="ws-help">Drag to move · Scroll to zoom</span><span class="ws-fill"></span><span class="ws-position"></span><span>Session only</span></div>`;
 
-export function mountWorld(root:HTMLElement){
+export function mountWorld(root:HTMLElement,playStudy?:()=>void){
   const studio=document.createElement("div"),examples=document.createElement("div");
   studio.id="ws";studio.innerHTML=markup;
   examples.id="wl-samples";examples.hidden=true;
   const intro=document.createElement("div");
   intro.id="wb";studio.hidden=true;
-  root.replaceChildren(intro,studio,examples);
+  const meadow=document.createElement("div");
+  intro.hidden=true;
+  const home=worldHome(),landscape=worldHome("landscape"),workshop=document.createElement("div");
+  root.replaceChildren(home,landscape,workshop,meadow,intro,studio,examples);
+  const leave=()=>lobby.show();
+  const meadowPage=mountMeadow(meadow,()=>{
+    meadow.hidden=true;intro.hidden=false;
+    intro.querySelector<HTMLButtonElement>("[data-meadow]")!.focus();
+  },leave);
+  const bench=mountWorkbench(workshop,leave);
+  const lobby=mountLobby(home,landscape,meadowPage,bench.open);
   const el=<T extends HTMLElement=HTMLElement>(selector:string)=>studio.querySelector<T>(selector)!;
   const button=(name:string)=>el<HTMLButtonElement>('[data-a="'+name+'"]');
   const seed=el<HTMLInputElement>('[data-a="seed"]');
@@ -179,7 +193,14 @@ export function mountWorld(root:HTMLElement){
     el(".ws-hint span").textContent=brief.idea??"";
     intro.hidden=true;studio.hidden=false;
     sync();canvas.focus();
-  });
+  },playStudy);
+  function showMeadow(){
+    intro.hidden=studio.hidden=examples.hidden=true;
+    lobby.hide();
+    if(!bench.hide())return;
+    meadowPage.enter();
+  }
+  intro.querySelector<HTMLButtonElement>("[data-meadow]")!.onclick=showMeadow;
   button("brief").onclick=()=>{studio.hidden=true;intro.hidden=false;back();};
   button("tools").onclick=()=>{
     const expanded=studio.classList.toggle("ws-expanded");
@@ -198,7 +219,7 @@ export function mountWorld(root:HTMLElement){
         if(!examples.childElementCount)mountExamples(examples,()=>{examples.hidden=true;studio.hidden=false;paint();});
       }catch{button("examples").textContent="Retry examples";return;}
     }
-    studio.hidden=true;examples.hidden=false;
+    if(!studio.hidden){studio.hidden=true;examples.hidden=false;}
   };
   button("fit").onclick=()=>{surface.fit();paint();};
   button("in").onclick=()=>{surface.magnify(1.4);paint();};
@@ -262,4 +283,5 @@ export function mountWorld(root:HTMLElement){
     e.preventDefault();
   };
   new ResizeObserver(paint).observe(canvas);
+  return showMeadow;
 }

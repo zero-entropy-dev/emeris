@@ -6,8 +6,9 @@ const html=readFileSync(new URL('./ui/index.html',import.meta.url),'utf8');
 const ids=[...html.matchAll(/id="([^"]+)"/g)].map(match=>match[1]);
 assert.equal(ids.length,new Set(ids).size,'Unique IDs');
 for(const rejected of ['brief-open','desk-focus','note-form','task-form','notebook-reload-dialog'])assert(!ids.includes(rejected),'Rejected feature removed: '+rejected);
-assert(html.includes('src="emeris.png"'));assert(!html.includes('class="emblem"'));assert(!html.includes('orbit-art'));
-assert(readFileSync(new URL('./Companion.csproj',import.meta.url),'utf8').includes('../logo/Emeris.png'));
+assert(html.includes('src="emeris.ico"'));assert(!html.includes('class="emblem"'));assert(!html.includes('orbit-art'));
+assert(readFileSync(new URL('./Companion.csproj',import.meta.url),'utf8').includes('Link="ui/emeris.ico"'));
+assert.deepEqual(readFileSync(new URL('./emeris.ico',import.meta.url)),readFileSync(new URL('../hub/public/emeris.ico',import.meta.url)));
 class Element {
  children=[];style={};dataset={};attributes={};events={};hidden=false;open=false;value='';textContent='';scrollTop=0;scrollLeft=0;scrollHeight=0;clientHeight=0;classList={toggle(){}};
  constructor(id=''){this.id=id;}

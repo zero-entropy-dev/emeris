@@ -14,6 +14,7 @@ const gamesDir = join(workspace, "games");
 const appDir = join(emeris, "app", JSON.parse(readFileSync(join(emeris,"package.json"),"utf8")).version);
 
 import { catalogue } from "./projects.mjs";
+import { observatory } from "./observatory.mjs";
 
 /** A game's logo file: its own favicon.svg (Meadow, which has none, uses the Emeris mark). */
 function logoOf(game) {
@@ -137,6 +138,7 @@ export function hubApi() {
     apply: "serve",
     configureServer(server) {
       server.middlewares.use(localHub);
+      server.middlewares.use("/api/observatory", observatory(emeris));
       const json = (res, status, body) => { res.statusCode = status; res.setHeader("content-type", "application/json"); res.setHeader("cache-control", "no-store"); res.end(JSON.stringify(body)); };
       server.middlewares.use("/api", async (req, res) => {
         const url = new URL(req.url ?? "/", "http://hub");

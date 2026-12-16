@@ -1,12 +1,10 @@
 # Music Lab
 
-Open **Music Lab** in the [Emeris hub](README.md). The current client is Asterion.
+Open **Music Lab** in [Emeris](README.md) for Asterion.
 
-**Guidance** beside **Sets** shows read-only composition notes supplied through `LabAdapter.guidance`. Edit them in the project source.
+**Guidance** shows project composition notes.
 
 ## Navigation and patterns
-
-Click anywhere on a slider, even just off the knob’s centre, to adjust it immediately.
 
 **?** lists shortcuts. Space and L control the active player. Shift+Space toggles the other. Home returns to the loop or player start.
 
@@ -16,7 +14,9 @@ Browse **Instrument** by family and tone. Click or press Enter while paused to a
 
 In Piano Roll, drag over pitch names while paused to audition. Brighter rows mark the scale, gold marks home and green marks the current bass or sustained backing. Every pitch is playable.
 
-Click the song ruler to seek, drag to loop or scroll to move. Drag the overview for larger jumps. Disable **Follow** to scroll freely.
+Click the ruler to seek, drag to loop or scroll to move. Drag the overview for larger jumps. Times follow tempo.
+
+Drop patterns beyond **END** to extend playback. Beside the overview, **+4** reserves four bars. **−4** removes only empty extensions.
 
 The pattern ruler seeks and loops locally. **Full pattern** clears the range. Players pause each other and remember their positions.
 
@@ -24,7 +24,7 @@ Drag a note’s centre to move it or either gold edge to resize. **Snap** favour
 
 ## Saving and reloading
 
-**Ctrl+S** (Cmd+S on Mac) saves the current track. **Reload** reads external edits and confirms before discarding drafts. Newer disk edits prompt before overwrite. If a file fails to load, check the file and retry.
+**Ctrl+S** (Cmd+S on Mac) saves. **Reload** confirms before discarding drafts. Overwriting newer disk edits requires confirmation.
 
 ## Editing and arranging
 
@@ -50,18 +50,24 @@ Each lane has preview, name, sound, tuning in semitones, level, mute and solo. *
 
 ## Sets and listening
 
-If a Set changes or disappears on disk, reopen Sets before retrying. Your drafts stay intact.
+If files change, reopen **Sets** and retry. Drafts remain intact.
 
-**Sets → Saved** holds named snapshots of all working tracks. Choose **Update** to replace one. **Archive** removes it from Saved, Listen and automatic soundtrack selection. **Unarchive** brings it back.
+**Sets → Save new** snapshots all working tracks under a name. **Update** replaces a snapshot. **Archive** hides it from Saved, Listen and automatic soundtrack selection until **Unarchive**.
 
-**Restore** replaces working tracks across the catalogue. Missing tracks return to their defaults. Open **Recovery** for **Before restore** or **Before restore + browser edits** to include unsaved work. These backups stay out of Listen and soundtrack selection.
+**Restore** replaces all working tracks, resetting missing tracks to defaults. **Recovery** holds **Before restore** and, for unsaved work, **Before restore + browser edits**. Backups stay outside Listen and soundtrack selection.
 
 The hub checks revisions, rolls back interrupted restores on the next request and clears only unchanged drafts after success. Avoid concurrent edits. Matching backups are reused.
 
-**Listen** opens the soundtrack player from the Emeris home screen or Music Lab. **Play all** runs the queue once. The Set picker previews saved arrangements at the same bar without restoring them. **Working tracks** includes browser drafts. **Edit track** returns to that point in the working song. Listening volume leaves the mix alone.
+The headphones button **Listen** plays saved sets only. Edits stay in Studio until you save or update a set.
 
-Space pauses or resumes. Left and right seek ten seconds, or skip tracks with Shift. In Music Lab, **Play set** starts the working queue on Listen.
+**Play all** runs the queue once. Switch sets at the same bar without restoring. **← Studio** returns to your draft. **Open working track** pauses at that bar in Studio. Listening volume preserves the mix.
+
+Space toggles playback. Left/right seek ten seconds. Shift+Left/right skip tracks.
 
 For external arrangements with a baseline Set, earlier drafts stay active and get a **+ browser edits** backup if needed.
 
 Saving a track changes the working files. Asterion bakes a Set separately for title music. Exploration uses its own field music. See [engine integration](ENGINE.md).
+
+## Visualiser
+
+In Listen, **Visualise** follows the current bar. **Pulse** colours instrument families, lights each layer on the ring and previews two bars in each corner when space allows. The spectrum surrounds the ring. The gold light circles it every four bars. **Score** shows pitches and timing. Hover over the seek strip for the section and bar. **Track list** returns to the queue.

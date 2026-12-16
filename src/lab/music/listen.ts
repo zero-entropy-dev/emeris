@@ -1,11 +1,15 @@
 import "./listen.css";
+import { songSpan } from "./song-length";
 import "./controls.css";
 import {bindRanges,showRange} from "./ranges";
 import { bakeTrack } from "./bake";
 import { alignToBar, cleanState, clock, defaultSeed, type LabAdapter, type LabNote, type LabTrackInfo, type TrackState } from "./model";
 import { LabPlayer } from "./player";
+import { playbackFrames } from "../visibility";
 import { LabStore } from "./store";
 import type { SetInfo } from "./sets";
+import { visualiser } from "./visualiser/view";
+import { overview } from "./visualiser/overview";
 import { paintCover } from "./listen-art";
 import type { TrackPosition } from "./view";
 
@@ -20,24 +24,32 @@ const icons={
 const svg=(key:keyof typeof icons)=>`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${icons[key]}"/></svg>`;
 const number=(n:number)=>String(n).padStart(2,"0");
 
-export function mountListener<N extends LabNote>(host:HTMLElement,adapter:LabAdapter<N>,edit:(at:TrackPosition)=>void):ListeningPage{
+export function mountListener<N extends LabNote>(host:HTMLElement,adapter:LabAdapter<N>,edit:(at?:TrackPosition)=>void):ListeningPage{
   const root=document.createElement("div");
   root.className="listen";
   bindRanges(root);
   root.innerHTML=`
     <div class="ls-head">
-      <div><small>Soundtrack</small><h1></h1></div>
-      <label>Set <select aria-label="Choose a set"><option value="">Working tracks</option></select></label>
+      <div><small>Listen</small><h1></h1></div>
+      <label>Saved set <select aria-label="Choose a saved set"></select></label>
+      <button class="ls-back">← Studio</button>
     </div>
+    <p class="ls-status" role="status"></p>
     <div class="ls-body">
       <section class="ls-deck" aria-label="Now playing">
         <canvas class="ls-cover" width="1440" height="600" aria-hidden="true"></canvas>
         <div class="ls-title">
           <div><small class="ls-part"></small><h2 aria-live="polite"></h2></div>
-          <button class="ls-edit">Edit track ↗</button>
+          <div class="ls-modes" role="group" aria-label="Visualiser style">
+            <button data-mode="pulse" aria-pressed="true">Pulse</button>
+            <button data-mode="score" aria-pressed="false">Score</button>
+          </div>
+          <div class="ls-actions"><button class="ls-view" aria-pressed="false">Visualise</button><button class="ls-edit" title="Open this bar in the working version without restoring the set">Open working track ↗</button></div>
         </div>
+        <canvas class="ls-visualiser" role="img" aria-label="Music visualiser with live spectrum and simultaneous instrument parts"></canvas>
         <div class="ls-seek">
-          <canvas width="1200" height="80" aria-hidden="true"></canvas>
+          <canvas aria-hidden="true"></canvas>
+          <span class="ls-preview" hidden aria-hidden="true"></span>
           <input type="range" aria-label="Seek in track" min="0" max="1" step=".01" value="0">
         </div>
         <div class="ls-times"><time>0:00</time><span></span><time>0:00</time></div>
@@ -60,43 +72,39 @@ export function mountListener<N extends LabNote>(host:HTMLElement,adapter:LabAda
   host.append(root);
   const el=<T extends HTMLElement=HTMLElement>(q:string)=>root.querySelector<T>(q)!;
   el("h1").textContent=adapter.title;
+  el(".ls-back").onclick=()=>edit();
+  const status=el(".ls-status");
+  function notice(text:string){
+    status.textContent=text;
+    if(text)visual.show(false);
+  }
   const store=new LabStore(adapter.id,()=>{},adapter);
   let sources:SetInfo[]=[];
   const source=el<HTMLSelectElement>("select"),list=el("ol"),message=el(".ls-notice");
   const seek=el<HTMLInputElement>(".ls-seek input"),volume=el<HTMLInputElement>(".ls-volume input");
   const play=el<HTMLButtonElement>(".ls-play"),prev=el<HTMLButtonElement>(".ls-prev"),next=el<HTMLButtonElement>(".ls-next");
   const repeat=el(".ls-repeat"),editButton=el<HTMLButtonElement>(".ls-edit");
-  let tracks=adapter.tracks,index=-1,request=0,collection=0,frame=0,repeatOne=false,active=false;
-  let snapshot:Record<string,TrackState>|undefined,rows:HTMLButtonElement[]=[],lastVolume=100;
-  let bars:number[]=[],played=-1,ready=false,finished=false;
+  let tracks:readonly LabTrackInfo[]=[],index=-1,request=0,collection=0,repeatOne=false,active=false;
+  let snapshot:Record<string,TrackState>={},rows:HTMLButtonElement[]=[],lastVolume=100;
+  let ready=false,finished=false;
   const player=new LabPlayer(adapter,paint,()=>{
     if(repeatOne){void toggle();return;}
     if(index+1<tracks.length)void select(index+1,true);
     else{finished=true;paint();}
   });
 
-  function drawProgress(fraction:number){
-    const canvas=el<HTMLCanvasElement>(".ls-seek canvas");
-    const ctx=canvas.getContext("2d")!,w=canvas.width,h=canvas.height;
-    const x=Math.round(w*fraction);
-    if(x===played)return;
-    played=x;ctx.clearRect(0,0,w,h);
-    bars.forEach((value,i)=>{
-      const height=Math.max(5,Math.round(h*value));
-      ctx.fillStyle=i*w/bars.length<=x?"#ebc683":"#516566";
-      ctx.fillRect(i*w/bars.length,(h-height)/2,w/bars.length-3,height);
-    });
-    ctx.fillStyle="#fae6bd";ctx.fillRect(Math.min(w-3,x),0,3,h);
-  }
-  function paint(){
-    cancelAnimationFrame(frame);
+  const visual=visualiser(root,adapter,paint);
+  const drawProgress=overview(root,paint);
+  const frames=playbackFrames(root,()=>active&&player.playing,draw);
+  function paint(){frames.refresh();}
+  function draw(){
     if(!active)return;
     const running=player.playing;
     const label=running?"Pause":"Play";
     if(play.getAttribute("aria-label")!==label){
       play.setAttribute("aria-label",label);play.innerHTML=svg(running?"pause":"play");
     }
-    root.dataset.playing=String(running);
+    if(root.dataset.playing!==String(running))root.dataset.playing=String(running);
     const perf=player.performance;
     if(perf&&ready){
       const t=finished?perf.seconds:player.position();
@@ -109,12 +117,13 @@ export function mountListener<N extends LabNote>(host:HTMLElement,adapter:LabAda
       }
       const part=finished?"End of set":section?.name??"Ending";
       if(el(".ls-times span").textContent!==part)el(".ls-times span").textContent=part;
-      drawProgress(t/perf.seconds);
+      drawProgress(perf,t);
+      if(!host.hidden)visual.paint(perf,t,running?player.level:undefined);
     }
-    if(running)frame=requestAnimationFrame(paint);
   }
   async function trackData(t:LabTrackInfo){
-    const raw=snapshot?snapshot[t.id]:(await store.load(t.id)).data;
+    const raw=snapshot[t.id];
+    if(!raw)throw Error("Track missing from saved set.");
     const state=cleanState(raw,t.id,defaultSeed(t.id),t.keys[0]!);
     if(!t.keys.includes(state.key))state.key=t.keys[0]!;
     const perf=adapter.perform(t.id,state.seed,state.key,state.source);
@@ -123,8 +132,10 @@ export function mountListener<N extends LabNote>(host:HTMLElement,adapter:LabAda
   async function select(i:number,autoplay:boolean,at=0){
     const track=tracks[i];
     if(!track)return;
+    if(autoplay)pendingVisual=undefined;
     const ticket=++request;
     player.pause();ready=false;finished=false;
+    visual.clear();
     play.disabled=seek.disabled=editButton.disabled=true;
     prev.disabled=i===0;next.disabled=i===tracks.length-1;
     rows[index]?.removeAttribute("aria-current");index=i;
@@ -143,18 +154,10 @@ export function mountListener<N extends LabNote>(host:HTMLElement,adapter:LabAda
       const audio=bakeTrack(adapter,perf,state);
       player.load({...perf,...audio});
       paintCover(el<HTMLCanvasElement>(".ls-cover"),track.id,adapter.tracks.indexOf(track));
-      bars=Array<number>(160).fill(0);
-      for(const note of audio.notes){
-        const bin=Math.floor(note.time/audio.seconds*bars.length);
-        if(bin>=0&&bin<bars.length)bars[bin]!+=note.volume**2*Math.min(note.duration,1);
-      }
-      const peak=Math.max(.00001,...bars);
-      bars=bars.map(x=>Math.pow(x/peak,.34));played=-1;
       seek.max=String(audio.seconds);
       el(".ls-times time:last-child").textContent=clock(audio.seconds);
       const bpm=Math.round(perf.beats*60/audio.bar);
       el(".ls-part").textContent+=`   ·   ${bpm} BPM${perf.scale?"   ·   "+perf.scale.mode:""}`;
-      editButton.textContent=snapshot?"Open working track ↗":"Edit track ↗";
       history.replaceState(null,"","#"+encodeURIComponent(track.id));
       ready=true;play.disabled=seek.disabled=editButton.disabled=false;
       player.seek(Math.min(at*audio.bar,audio.seconds));
@@ -181,7 +184,7 @@ export function mountListener<N extends LabNote>(host:HTMLElement,adapter:LabAda
   editButton.onclick=()=>{
     const song=tracks[index],perf=player.performance;
     if(!ready||!song||!perf)return;
-    edit({id:song.id,bars:player.position()/perf.bar,playing:!snapshot&&player.playing});
+    edit({id:song.id,bars:player.position()/perf.bar,playing:false});
   };
   const mute=el(".ls-volume button");
   function setLevel(level:number){
@@ -194,9 +197,9 @@ export function mountListener<N extends LabNote>(host:HTMLElement,adapter:LabAda
   volume.oninput=()=>setLevel(Number(volume.value));
   mute.onclick=()=>setLevel(Number(volume.value)?0:lastVolume);
   window.addEventListener("keydown",event=>{
-    if(!active||host.hidden||root.dataset.busy==="true"||event.ctrlKey||event.metaKey||event.altKey)return;
+    if(!active||host.hidden||status.textContent||root.dataset.busy==="true"||event.ctrlKey||event.metaKey||event.altKey)return;
     if(event.target instanceof HTMLSelectElement)return;
-    if(event.key===" "){event.preventDefault();void toggle();}
+    if(event.key===" "){event.preventDefault();if(!event.repeat)void toggle();}
     else if(event.key==="ArrowRight"||event.key==="ArrowLeft"){
       if(event.target instanceof HTMLInputElement)return;
       event.preventDefault();
@@ -213,7 +216,8 @@ export function mountListener<N extends LabNote>(host:HTMLElement,adapter:LabAda
       try{
         const {state,perf}=await trackData(t);
         if(token!==collection)return;
-        const seconds=perf.seconds/state.edits.tempo;
+        alignToBar(state,perf.bar);
+        const seconds=songSpan(perf,state.edits).seconds/state.edits.tempo;
         total+=seconds;
         rows[i]!.querySelector("time")!.textContent=clock(seconds);
       }catch{complete=false;}
@@ -225,21 +229,23 @@ export function mountListener<N extends LabNote>(host:HTMLElement,adapter:LabAda
       el(".ls-summary span").textContent+=min>=60?` · ${Math.floor(min/60)} h ${min%60} min`:` · ${min} min`;
     }
   }
+  let pendingVisual:TrackPosition|undefined;
   async function populate(at?:TrackPosition){
     const token=++collection;
     ++request;player.pause();ready=false;
     const name=source.value;
     root.dataset.busy="true";
-    root.querySelectorAll<HTMLButtonElement>("button").forEach(b=>b.disabled=true);
+    root.querySelectorAll<HTMLButtonElement>(".ls-body button").forEach(b=>b.disabled=true);
     seek.disabled=true;
     try{
       const ref=sources.find(s=>s.id===name);
-      if(name&&!ref)throw Error("Set unavailable. Reopen Listen.");
-      const data=ref?await store.readSet(ref):undefined;
+      if(!ref)throw Error("Set unavailable. Reopen Listen.");
+      const data=await store.readSet(ref);
       if(token!==collection)return;
-      const choices=data?adapter.tracks.filter(t=>data[t.id]):adapter.tracks;
+      const choices=adapter.tracks.filter(t=>data[t.id]);
       if(!choices.length)throw Error("No playable tracks in this set.");
       snapshot=data;tracks=choices;
+      notice("");
       rows=tracks.map((t,i)=>{
         const item=document.createElement("li"),row=document.createElement("button");
         row.innerHTML=`<span>${number(i+1)}</span><strong></strong><time></time>`;
@@ -252,43 +258,48 @@ export function mountListener<N extends LabNote>(host:HTMLElement,adapter:LabAda
       el(".ls-summary span").textContent=tracks.length+(tracks.length===1?" track":" tracks");
       root.querySelectorAll<HTMLButtonElement>("button").forEach(b=>b.disabled=false);
       const chosen=tracks.findIndex(t=>t.id===at?.id);
+      pendingVisual=at?.visualise&&chosen<0?at:undefined;
+      if(at?.visualise&&chosen>=0)visual.show(true);
       await select(Math.max(0,chosen),!!at?.playing,chosen<0?0:at?.bars);
+      if(token===collection&&pendingVisual&&ready)message.textContent="The requested track isn’t in this set. Choose another saved set.";
       if(token===collection)void lengths(token);
-    }catch(error){if(token===collection)message.textContent=String(error);}
+    }catch(error){if(token===collection)notice(String(error));}
     finally{if(token===collection)root.dataset.busy="false";}
   }
   source.onchange=()=>{
     const perf=player.performance;
     const at=ready&&perf?{id:tracks[index]!.id,bars:player.position()/perf.bar,playing:player.playing}:undefined;
-    void populate(at);
+    void populate(pendingVisual??at);
   };
   let visits=0;
   return {
     async enter(at){
       if(active&&!at){paint();return;}
       active=true;
+      pendingVisual=undefined;
       const visit=++visits;
+      const id=source.value;
       if(!at&&ready&&tracks[index]&&player.performance){
         at={id:tracks[index]!.id,bars:player.position()/player.performance.bar,playing:player.playing};
-      }else source.value="";
-      const refreshSources=async()=>{
-        const saved=await store.sets().then(sets=>sets.filter(s=>s.group==="saved")).catch(error=>{
-          if(visit===visits)message.textContent=String(error);
-          return [];
-        });
+      }
+      ready=false;
+      source.replaceChildren();
+      notice("Loading saved sets…");
+      try{
+        const saved=await store.listeningSets();
         if(visit!==visits)return;
         sources=saved;
-        const id=source.value;
-        source.replaceChildren(new Option("Working tracks",""),...saved.map(s=>new Option(s.name,s.id)));
-        source.value=saved.some(s=>s.id===id)?id:"";
-      };
-      // A previously selected set may have been archived while editing.
-      if(source.value){await refreshSources();if(visit!==visits)return;}
-      else void refreshSources();
-      await populate(at??{id:decodeURIComponent(location.hash.slice(1)),bars:0,playing:false});
+        if(!saved.length){
+          notice("No saved sets yet. In Studio, open Sets, enter a name and choose Save new.");
+          return;
+        }
+        source.replaceChildren(...saved.map(s=>new Option(s.name,s.id)));
+        if(saved.some(s=>s.id===id))source.value=id;
+        await populate(at??{id:decodeURIComponent(location.hash.slice(1)),bars:0,playing:false});
+      }catch(error){if(visit===visits)notice(String(error));}
     },
     pause(){
-      active=false;++visits;++collection;++request;player.pause();cancelAnimationFrame(frame);
+      active=false;++visits;++collection;++request;player.pause();frames.refresh();
     }
   };
 }
